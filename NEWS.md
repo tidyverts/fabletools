@@ -122,6 +122,12 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   couldn't be forecast.
 * Fixed `refit()` and `interpolate()` erroring for a `decomposition_model()`
   whose single component model uses exogenous regressors.
+* Fixed arithmetic with models from `decomposition_model()` which have several
+  component models, such as `(dcmp + snaive)/2`. It split them into their
+  component models, which gave an error about differing response variables, or
+  silently ignored the transformation of the decomposed response (such as
+  `STL(log(y))`) when another model was listed first.
+* Fixed negating a model column of a mable (such as `-ets`) giving an error.
 * Text forecast horizons of years or months (such as `h = "1 year"`) for data
   with a `Date` or `POSIXct` index now cover exactly that calendar period
   after the end of the data, e.g. 366 days when the year includes 29 February

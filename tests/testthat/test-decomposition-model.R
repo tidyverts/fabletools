@@ -177,3 +177,85 @@ test_that("decomposition modelling with a failed single component model", {
   expect_true(is_null_model(fit$m[[1]]))
   expect_equal(forecast(fit, h = 2)$.mean, c(NA_real_, NA_real_))
 })
+
+test_that("combining decomposition models", {
+  skip_if_not_installed("fable")
+  skip_if_not_installed("feasts")
+  
+  fit <- model(
+    us_deaths,
+    d = decomposition_model(feasts::STL(log(value)), fable::NAIVE(season_adjust)),
+    e = fable::SNAIVE(value)
+  )
+  
+  # The decomposition model is combined as a whole, keeping its response and
+  # transformation
+  cmbn <- dplyr::mutate(
+    fit, avg = (d + e)/2, avg_rev = (e + d)/2, total = d + e, diff = e - d,
+    half = d * 0.5, neg = -d, ens = combination_ensemble(d, e)
+  )
+  expect_combined <- function(x) {
+    x <- split(x[[3]], x$.model)
+    expect_equal(x$avg, (x$d + x$e)/2)
+    expect_equal(x$avg_rev, x$avg)
+    expect_equal(x$total, x$d + x$e)
+    expect_equal(x$diff, x$e - x$d)
+    expect_equal(x$half, x$d/2)
+    expect_equal(x$neg, -x$d)
+    expect_equal(x$ens, x$avg)
+  }
+  fc <- forecast(cmbn, h = 3)
+  expect_combined(dplyr::select(as.data.frame(fc), .model, index, .mean))
+  expect_combined(fitted(cmbn))
+  
+  resid <- residuals(cmbn, type = "response")
+  resid <- split(resid$.resid, resid$.model)
+  expect_equal(resid$avg, (resid$d + resid$e)/2)
+  expect_equal(response(cmbn$total[[1]])$.response, 2 * us_deaths$value)
+  
+  set.seed(1)
+  sim <- generate(dplyr::select(cmbn, d, e), h = 3)$.sim
+  set.seed(1)
+  expect_equal(
+    generate(dplyr::select(cmbn, avg), h = 3)$.sim,
+    (sim[1:3] + sim[4:6])/2
+  )
+  boot <- generate(
+    dplyr::mutate(cmbn, zero = bootstrap_iid(d - d)), h = 3, times = 2
+  )
+  expect_equal(boot$.sim[boot$.model == "zero"], rep(0, 6))
+  
+  # Combinations of model definitions
+  spec <- decomposition_model(
+    feasts::STL(log(value)), fable::NAIVE(season_adjust)
+  )
+  cmbn_spec <- model(
+    us_deaths,
+    avg = (spec + fable::SNAIVE(value))/2,
+    avg_rev = (fable::SNAIVE(value) + spec)/2
+  )
+  fc_spec <- forecast(cmbn_spec, h = 3)
+  expect_equal(fc_spec$.mean, fc$.mean[fc$.model %in% c("avg", "avg_rev")])
+  
+  # Without transformations, the forecast variances are also combined
+  fit <- model(
+    us_deaths,
+    d = decomposition_model(feasts::STL(value), fable::NAIVE(season_adjust))
+  )
+  fc <- forecast(dplyr::mutate(fit, neg = -d, half = d/2), h = 3)
+  v <- split(distributional::variance(fc$value), fc$.model)
+  expect_equal(v$neg, v$d)
+  expect_equal(v$half, v$d/4)
+  
+  # Sample paths of simulated components are kept
+  fit <- model(
+    us_deaths,
+    d = decomposition_model(
+      feasts::STL(value),
+      bootstrap_iid(fable::NAIVE(season_adjust), times = 20)
+    ),
+    e = fable::SNAIVE(value)
+  )
+  fc <- forecast(dplyr::mutate(fit, avg = (e + d)/2), h = 3)
+  expect_true(all(dist_types(fc$value[fc$.model == "avg"]) == "dist_sample"))
+})

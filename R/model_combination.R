@@ -153,9 +153,12 @@ Ops.mdl_spec <- function(e1, e2){
 }
 
 # Extract the component models and weights from any mdl_ts, treating a
-# non-joint model as a single-element joint with weight 1.
+# non-joint model as a single-element joint with weight 1. A decomposition model
+# is a combination of its components, but it isn't split into them since they
+# have different responses and don't include its transformation.
 .cj_parts <- function(m) {
-  if(inherits(m[["fit"]], "model_combination")) {
+  if(inherits(m[["fit"]], "model_combination") && 
+     !inherits(m[["fit"]], "decomposition_model")) {
     list(models = m[["fit"]]$models, weights = m[["fit"]]$weights)
   } else {
     list(models = list(m), weights = 1)
@@ -211,6 +214,7 @@ Ops.mdl_ts <- function(e1, e2){
 
 #' @export
 Ops.mdl_lst <- function(e1, e2){
+  if(missing(e2)) return(new_mdl_lst(map(e1, match.fun(.Generic))))
   new_mdl_lst(map2(e1, e2, .Generic))
 }
 #' @export
@@ -252,6 +256,17 @@ model_sum.model_combination <- function(x) {
   "COMBINATION"
 }
 
+# The number of sample paths a model is forecast from (0 if it isn't), including
+# those of a decomposition model's components.
+sim_times <- function(m) {
+  if(inherits(m, "mdl_ts_sim")) return(m%@%"times")
+  fit <- m[["fit"]]
+  if(!inherits(fit, "decomposition_model") || !inherits(fit, "model_combination")) {
+    return(0)
+  }
+  max(0, map_dbl(fit[["models"]], sim_times))
+}
+
 #' @importFrom stats var
 #' @export
 forecast.model_combination <- function(object, new_data, specials, ...) {
@@ -260,10 +275,9 @@ forecast.model_combination <- function(object, new_data, specials, ...) {
 
   # Combine the sample paths of models forecast from them (such as with
   # bootstrap_iid()), as their forecast distributions can't be combined.
-  is_sim <- map_lgl(models, inherits, "mdl_ts_sim")
-  if(any(is_sim)) {
-    times <- max(map_dbl(models[is_sim], function(m) m%@%"times"))
-    sim <- generate(object, new_data = replicate_new_data(new_data, times), ...)
+  times <- map_dbl(models, sim_times)
+  if(any(times > 0)) {
+    sim <- generate(object, new_data = replicate_new_data(new_data, max(times)), ...)
     return(distributional::dist_sample(vctrs::vec_split(sim[[".sim"]], sim[[index_var(sim)]])$val))
   }
 
