@@ -96,7 +96,10 @@ common_periods_granules <- function(x){
 }
 
 #' @rdname freq_tools
-#' @param period Specification of the time-series period
+#' @param period Specification of the time-series period: a number of
+#' observations, text such as `"1 year"`, a mixtime duration such as
+#' `mixtime::years(1L)`, or a mixtime time unit such as
+#' `mixtime::cal_gregorian$year(1L)`
 #' @param ... Other arguments to be passed on to methods
 #' @export
 get_frequencies <- function(period, ...){
@@ -176,6 +179,14 @@ get_frequencies.Period <- function(period, data, ...){
     check_installed("lubridate")
     get_frequencies(granule_as_period(unit) * as.double(p), data, ...)
   })
+}
+
+#' @rdname freq_tools
+#' @exportS3Method get_frequencies "mixtime::mt_unit"
+`get_frequencies.mixtime::mt_unit` <- function(period, data, ...){
+  period <- mixtime::duration(1L, chronon = !!period)
+  # Named here, as callers can't use a time unit as a name
+  set_names(get_frequencies(period, data, ...), format(period))
 }
 
 # Mixtime time units (granules) of a tsibble interval as a list, or NULL for a

@@ -12,6 +12,8 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 
 ## New features
 
+* `get_frequencies()` now accepts mixtime time units (e.g.
+  `mixtime::cal_gregorian$year(1L)`), so they can be used as seasonal periods.
 * Model columns from the same mable can now be combined with `cbind()` (e.g.
   `mutate(fit, joint = cbind(ets, arima))`) into an experimental model data
   frame (the `mdl_df` class, see `?model_data_frame`): a data frame of model

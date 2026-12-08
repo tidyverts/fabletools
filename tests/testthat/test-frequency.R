@@ -199,3 +199,19 @@ test_that("text horizons cover the calendar period after mixtime data", {
   # Calendar shifts that mixtime can't make are approximated
   expect_equal(NROW(make_future_data(freq_tsbl(mixtime::yearweek(2600:2647)), "1 year")), 52)
 })
+
+test_that("get_frequencies() accepts mixtime time units", {
+  u <- mixtime::cal_gregorian
+  week <- mixtime::cal_isoweek$week
+  monthly <- freq_tsbl(ym0 + 0:23)
+  expect_equal(get_frequencies(u$year(1L), monthly), c("1 year" = 12))
+  expect_equal(get_frequencies(u$year(2L), monthly), c("2 years" = 24))
+  expect_equal(get_frequencies(u$quarter(1L), monthly), c("1 quarter" = 3))
+  expect_equal(get_frequencies(week(1L), freq_tsbl(d0 + 0:23)), c("1 week" = 7))
+  expect_equal(get_frequencies(u$day(1L), freq_tsbl(t0 + 1800*(0:23))), c("1 day" = 48))
+  # Units of variable length are approximated, as for durations
+  expect_equal(
+    unname(get_frequencies(u$year(1L), freq_tsbl(d0 + 0:23))),
+    get_frequencies(mixtime::years(1L), freq_tsbl(d0 + 0:23))
+  )
+})
