@@ -71,11 +71,8 @@ test_that("decomposition modelling with a single component model", {
   ))
   direct <- model(data, m = fable::RW(log(y) ~ drift()))
   expect_same_model(dcmp, direct)
-  # hfitted() warns that it can't find a method for fits with several classes
-  expect_equal(
-    suppressWarnings(fitted(dcmp, h = 2))$.fitted,
-    fitted(direct, h = 2)$.fitted
-  )
+  expect_no_warning(fits <- fitted(dcmp, h = 2))
+  expect_equal(fits$.fitted, fitted(direct, h = 2)$.fitted)
   expect_equal(
     forecast(refit(dcmp, data[1:30,]), h = 2)$.mean,
     forecast(refit(direct, data[1:30,]), h = 2)$.mean

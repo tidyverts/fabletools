@@ -109,6 +109,12 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 
 ## Bug fixes
 
+* Fixed multi-step fitted values (`fitted()` with `h > 1`) not finding the
+  `hfitted()` and `refit()` methods of models whose fit has more than one class,
+  such as `decomposition_model()` and `ARFIMA()`. This warned that no method
+  existed even when values were returned. Decomposition models with a single
+  `ETS()` or `ARIMA()` component model now use its `hfitted()` method, giving the
+  same values as that model, rather than repeatedly refitting it.
 * Fixed `decomposition_model()` with a single component model (usual for
   non-seasonal data) losing that model's specification and transformation.
   Forecasts from a transformed component (such as `log(season_adjust)`) were
