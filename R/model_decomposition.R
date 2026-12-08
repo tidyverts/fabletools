@@ -77,8 +77,71 @@ Please specify an appropriate model for these components",
 Please check that you have specified the decomposition models appropriately.")
   }
   
+  if(length(mdls) == 1 && length(mdls_default) == 0) {
+    return(new_decomposition_single(model, method))
+  }
   structure(model[["fit"]], dcmp_method = method,
             class = union("decomposition_model", class(model[["fit"]])))
+}
+
+# Multiple component models are combined, which keeps each of their model
+# definitions and transformations. A single component model is not combined, so
+# the decomposition model is its fit, which also stores the whole model for the
+# methods that depend on its definition or transformation.
+new_decomposition_single <- function(model, dcmp_method) {
+  fit <- model[["fit"]]
+  structure(
+    fit, dcmp_method = dcmp_method, component_model = model,
+    class = unique(c("decomposition_model_single", "decomposition_model",
+                     class(fit)))
+  )
+}
+
+# Data for the component model, whose response is the decomposition's response
+# (as the model covers every component, any other components are zero).
+component_data <- function(model, new_data) {
+  vars <- all.vars(model$response[[1L]])
+  response <- new_data[[measured_vars(new_data)[[1L]]]]
+  new_data[vars] <- 0
+  new_data[[vars[[1L]]]] <- response
+  new_data
+}
+
+#' @export
+forecast.decomposition_model_single <- function(object, new_data, specials, ...) {
+  model <- attr(object, "component_model")
+  as_forecast_distribution(forecast(model, new_data = new_data, ...))
+}
+
+#' @export
+generate.decomposition_model_single <- function(x, new_data, specials, ...) {
+  generate(attr(x, "component_model"), new_data = new_data, ...)
+}
+
+#' @export
+fitted.decomposition_model_single <- function(object, ...) {
+  fitted(attr(object, "component_model"), ...)[[".fitted"]]
+}
+
+#' @export
+residuals.decomposition_model_single <- function(object, type = "innovation", ...) {
+  residuals(attr(object, "component_model"), type = type, ...)[[".resid"]]
+}
+
+#' @export
+refit.decomposition_model_single <- function(object, new_data, specials = NULL, ...) {
+  model <- attr(object, "component_model")
+  new_data <- component_data(model, new_data)
+  new_decomposition_single(refit(model, new_data, ...), object%@%"dcmp_method")
+}
+
+#' @export
+interpolate.decomposition_model_single <- function(object, new_data, specials, ...) {
+  model <- attr(object, "component_model")
+  out <- interpolate(model, component_data(model, new_data), ...)
+  new_data[[measured_vars(new_data)[[1L]]]] <- 
+    out[[expr_name(model$response[[1L]])]]
+  new_data
 }
 
 #' Decomposition modelling

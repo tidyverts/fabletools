@@ -109,6 +109,11 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 
 ## Bug fixes
 
+* Fixed `decomposition_model()` with a single component model (usual for
+  non-seasonal data) losing that model's specification and transformation.
+  Forecasts from a transformed component (such as `log(season_adjust)`) were
+  returned on the transformed scale, and components with exogenous regressors
+  couldn't be forecast.
 * Text forecast horizons of years or months (such as `h = "1 year"`) for data
   with a `Date` or `POSIXct` index now cover exactly that calendar period
   after the end of the data, e.g. 366 days when the year includes 29 February
