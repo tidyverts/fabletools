@@ -119,6 +119,53 @@ test_that("decomposition modelling with a single component model", {
   expect_equal(forecast(dcmp, h = 3)$.mean, forecast(direct, h = 3)$.mean)
 })
 
+test_that("refit() and interpolate() with component model regressors", {
+  skip_if_not_installed("fable")
+  skip_if_not_installed("feasts")
+  
+  set.seed(1)
+  data <- tsibble::tsibble(
+    t = 1:60, y = 100 + cumsum(rnorm(60)), x = rnorm(60), index = t
+  )
+  data$y <- data$y + 3 * data$x
+  train <- data[1:40,]
+  future <- tsibble::tsibble(t = 61:63, x = c(0, 1, 2), index = t)
+  gaps <- data
+  gaps$y[10] <- NA
+  
+  expect_same_refit <- function(component, direct, ...) {
+    dcmp <- model(train, m = decomposition_model(feasts::STL(y), component))
+    direct <- model(train, m = direct)
+    expect_equal(interpolate(dcmp, gaps), interpolate(direct, gaps))
+    dcmp <- refit(dcmp, data, ...)
+    direct <- refit(direct, data, ...)
+    fc <- forecast(dcmp, future)
+    fc_direct <- forecast(direct, future)
+    expect_equal(fc$.mean, fc_direct$.mean)
+    expect_equal(
+      distributional::variance(fc$y), distributional::variance(fc_direct$y)
+    )
+    expect_equal(fitted(dcmp)$.fitted, fitted(direct)$.fitted)
+    expect_equal(residuals(dcmp)$.resid, residuals(direct)$.resid)
+  }
+  
+  for (reestimate in c(FALSE, TRUE)) {
+    expect_same_refit(
+      fable::TSLM(season_adjust ~ x), fable::TSLM(y ~ x),
+      reestimate = reestimate
+    )
+    expect_same_refit(
+      fable::TSLM(log(season_adjust) ~ x), fable::TSLM(log(y) ~ x),
+      reestimate = reestimate
+    )
+    expect_same_refit(
+      fable::ARIMA(log(season_adjust) ~ x + pdq(1, 1, 0)),
+      fable::ARIMA(log(y) ~ x + pdq(1, 1, 0)),
+      reestimate = reestimate
+    )
+  }
+})
+
 test_that("decomposition modelling with a failed single component model", {
   skip_if_not_installed("fable")
   skip_if_not_installed("feasts")

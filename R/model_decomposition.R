@@ -98,13 +98,14 @@ new_decomposition_single <- function(model, dcmp_method) {
 }
 
 # Data for the component model, whose response is the decomposition's response
-# (as the model covers every component, any other components are zero).
-component_data <- function(model, new_data) {
+# (as the model covers every component, any other components are zero). The
+# other variables it uses (such as regressors) are taken from `data`.
+component_data <- function(model, new_data, data) {
   vars <- all.vars(model$response[[1L]])
   response <- new_data[[measured_vars(new_data)[[1L]]]]
-  new_data[vars] <- 0
-  new_data[[vars[[1L]]]] <- response
-  new_data
+  data[vars] <- 0
+  data[[vars[[1L]]]] <- response
+  data
 }
 
 #' @export
@@ -131,14 +132,15 @@ residuals.decomposition_model_single <- function(object, type = "innovation", ..
 #' @export
 refit.decomposition_model_single <- function(object, new_data, specials = NULL, ...) {
   model <- attr(object, "component_model")
-  new_data <- component_data(model, new_data)
+  new_data <- component_data(model, new_data, specials$xreg[[1L]])
   new_decomposition_single(refit(model, new_data, ...), object%@%"dcmp_method")
 }
 
 #' @export
 interpolate.decomposition_model_single <- function(object, new_data, specials, ...) {
   model <- attr(object, "component_model")
-  out <- interpolate(model, component_data(model, new_data), ...)
+  data <- component_data(model, new_data, specials$xreg[[1L]])
+  out <- interpolate(model, data, ...)
   new_data[[measured_vars(new_data)[[1L]]]] <- 
     out[[expr_name(model$response[[1L]])]]
   new_data
@@ -192,8 +194,13 @@ interpolate.decomposition_model_single <- function(object, new_data, specials, .
 #' 
 #' @export
 decomposition_model <- function(dcmp, ...){
-  dcmp_model <- new_model_class("dcmp_mdl", train = train_decomposition, 
-                                specials = new_specials(xreg = function(...) NULL))
+  # Methods such as refit() are only given the response in `new_data`, so the
+  # xreg special provides all of the data for the component models' variables.
+  dcmp_model <- new_model_class(
+    "dcmp_mdl", train = train_decomposition,
+    specials = new_specials(xreg = function(...) self$data,
+                            .required_specials = "xreg")
+  )
   new_model_definition(dcmp_model, !!dcmp$formula, ..., dcmp = dcmp)
 }
 
