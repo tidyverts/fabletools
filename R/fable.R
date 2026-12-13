@@ -179,9 +179,7 @@ validate_fable <- function(fbl){
   stopifnot(inherits(fbl, "fbl_df"))
   chr_dist <- check_fable_distribution(fbl)
   dist <- fbl[[chr_dist]]
-  # Empty or all missing distribution vectors don't keep their variates in all
-  # versions of distributional
-  if(!inherits(dist, "distribution") || (!all(is.na(dist)) && !identical(dist_variates(dist), response_vars(fbl)))) {
+  if(!inherits(dist, "distribution") || !identical(dist_variates(dist), response_vars(fbl))) {
     abort("The fable's distribution must be a distribution vector with variates matching the response variables.")
   }
 }
