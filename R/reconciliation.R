@@ -837,7 +837,7 @@ reconcile_fc_list <- function(fc, S, P, W, SP = NULL) {
     # Convert to distributions
     fc_dist <- apply(
       samples, 1L, simplify = FALSE,
-      function(x) unname(distributional::dist_sample(split(x, row(x))))
+      function(x) distributional::dist_sample(unname(split(x, row(x))))
     )
   } else {
     fc_dist <- map(fc_mean, distributional::dist_degenerate)

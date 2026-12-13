@@ -372,8 +372,14 @@ mable_apply <- function (.data, .f, ..., names_to = ".model") {
   return(.data)
 }
 
+# Type of each distribution in a vector, such as "dist_normal" or "dist_sample".
+# The internal storage of distributions differs between versions of
+# distributional, so this uses family().
 dist_types <- function(dist) {
-  map_chr(vec_data(dist), function(x) class(x)[1])
+  out <- rep("dist_missing", length(dist))
+  obs <- !is.na(dist)
+  if(any(obs)) out[obs] <- paste0("dist_", stats::family(dist[obs]))
+  out
 }
 
 # Variate names of a distribution vector: `variates()` in newer versions of

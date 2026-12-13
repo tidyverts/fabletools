@@ -158,3 +158,18 @@ test_that("Extra arguments to accuracy measures must have length 1", {
   acc <- accuracy(fbl_multi, lung_deaths_long, measures = list(coverage = interval_coverage), level = 80)
   expect_identical(NROW(acc), 2L)
 })
+
+test_that("CRPS() is exact for sample and normal distributions (#446)", {
+  crps_sample <- function(x, y) mean(abs(x - y)) - mean(abs(outer(x, x, "-")))/2
+  crps_std_normal <- function(z) z*(2*pnorm(z) - 1) + 2*dnorm(z) - 1/sqrt(pi)
+  x <- list(c(3, -1, 4, 1, 5), c(9, 2, 6))
+  y <- c(2, 4)
+  samples <- distributional::dist_sample(x)
+  expect_equal(CRPS(samples, y), mean(mapply(crps_sample, x, y)))
+  
+  mixed <- c(distributional::dist_normal(), samples, distributional::dist_missing())
+  expect_equal(
+    CRPS(mixed, c(0.5, y, 1)),
+    mean(c(crps_std_normal(0.5), mapply(crps_sample, x, y)))
+  )
+})
