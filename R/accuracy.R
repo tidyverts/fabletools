@@ -308,17 +308,21 @@ CRPS <- function(.dist, .actual, n_quantiles = 1000, na.rm = TRUE, ...){
     zn <- sd*(zn*(2*stats::pnorm(zn)-1)+2*stats::dnorm(zn)-1/sqrt(pi))
     z[is_normal] <- zn
   }
+  
   if(any(is_sample)){
+    samples <- lapply(vec_data(.dist[is_sample]), `[[`, "x")
     z[is_sample] <- map2_dbl(
-      .dist[is_sample], .actual[is_sample], 
-      function(d, y){
-        x <- sort(d$x)
+      samples, .actual[is_sample],
+      function(x, y){
+        x <- sort(x)
         m <- length(x)
         (2/m) * mean((x-y)*(m*(y<x) - seq_len(m) + 0.5))
       }
     )
   }
+  
   is_default <- is.na(z)
+  
   if(any(is_default)){
     probs <- seq(0, 1, length.out = n_quantiles + 2)[seq_len(n_quantiles) + 1]
     percentiles <- map(probs, quantile, x = .dist[is_default])
