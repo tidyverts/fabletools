@@ -101,6 +101,9 @@
 <span><span class="fu">get_frequencies</span><span class="op">(</span><span class="va">period</span>, <span class="va">data</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class '`mixtime::mixtime`'</span></span>
+<span><span class="fu">get_frequencies</span><span class="op">(</span><span class="va">period</span>, <span class="va">data</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class '`mixtime::mt_unit`'</span></span>
 <span><span class="fu">get_frequencies</span><span class="op">(</span><span class="va">period</span>, <span class="va">data</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -113,7 +116,10 @@
 
 
 <dt id="arg-period">period<a class="anchor" aria-label="anchor" href="#arg-period"></a></dt>
-<dd><p>Specification of the time-series period</p></dd>
+<dd><p>Specification of the time-series period: a number of
+observations, text such as <code>"1 year"</code>, a mixtime duration such as
+<code>mixtime::years(1L)</code>, or a mixtime time unit such as
+<code>mixtime::cal_gregorian$year(1L)</code></p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
