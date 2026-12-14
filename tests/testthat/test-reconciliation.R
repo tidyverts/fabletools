@@ -392,7 +392,7 @@ test_that("top_down and middle_out disaggregate the distributions of their top l
     mutate(td = reconcile_td(snaive)) |>
     forecast(h = 2)
   td <- dplyr::filter(fc, .model == "td")
-  expect_true(all(dist_types(td$sales) == "dist_normal"))
+  expect_true(all(stats::family(td$sales) == "normal"))
   expect_true(all(distributional::variance(td$sales) > 0))
 
   # Splitting middle_out at the second level uses the second level distributions
@@ -403,7 +403,7 @@ test_that("top_down and middle_out disaggregate the distributions of their top l
     mutate(mo = reconcile_mo(snaive, split = 1)) |>
     forecast(h = 2) |>
     dplyr::filter(.model == "mo")
-  expect_true(all(dist_types(mo$sales) == "dist_normal"))
+  expect_true(all(stats::family(mo$sales) == "normal"))
   expect_true(all(distributional::variance(mo$sales) > 0))
 })
 
@@ -467,7 +467,7 @@ test_that("reconcile_*() are model modifiers for columns, model data frames and 
   set.seed(1)
   b <- agg %>% model(m = reconcile_bu(bootstrap_iid(ets(), times = 20))) %>% forecast(h = 3)
   expect_equal(a, b)
-  expect_true(all(dist_types(a$value) == "dist_sample"))
+  expect_true(all(stats::family(a$value) == "sample"))
   tot <- a$.mean[is_aggregated(a$key)]
   btm <- tapply(a$.mean[!is_aggregated(a$key)], a$index[!is_aggregated(a$key)], sum)
   expect_equal(tot, as.numeric(btm))

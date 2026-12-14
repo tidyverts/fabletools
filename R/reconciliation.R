@@ -484,7 +484,7 @@ forecast.mdl_lst_reconcile_td <- function(object, key_data, new_data = NULL, ...
     # This will need to be refactored later so that reconcile_fc_list is broken up into more sub-problems
     # As the weight matrix is an identity, this code and computation is much simpler.
     # Only the top level distribution is disaggregated
-    is_normal <- all(dist_types(fc_dist[[top]]) == "dist_normal")
+    is_normal <- !anyNA(fc_dist[[top]]) && all(stats::family(fc_dist[[top]]) == "normal")
     # Point forecast means can be computed in one step
     fc_mean <- split(fc_mean[,top]*fc_prop,col(fc_prop))
     if(is_normal) {
@@ -492,7 +492,7 @@ forecast.mdl_lst_reconcile_td <- function(object, key_data, new_data = NULL, ...
       fc_var <- fc_prop * fc_var[[top]] * fc_prop
       fc_var <- split(fc_var, col(fc_var))
       fc_dist <- map2(fc_mean, map(fc_var, sqrt), distributional::dist_normal)
-    } else if (all(dist_types(fc_dist[[top]]) == "dist_sample")) {
+    } else if (!anyNA(fc_dist[[top]]) && all(stats::family(fc_dist[[top]]) == "sample")) {
       # Disaggregate each sample path of the top level forecasts
       top_x <- distributional::parameters(fc_dist[[top]])$x
       fc_dist <- lapply(seq_len(ncol(fc_prop)), function(j) {
@@ -503,7 +503,7 @@ forecast.mdl_lst_reconcile_td <- function(object, key_data, new_data = NULL, ...
     }
     # Name the distributions by their response
     return(map2(fc, fc_dist, function(fc, dist){
-      dist_variates(dist) <- dist_variates(fc)
+      variate_names(dist) <- variate_names(fc)
       dist
     }))
     
@@ -733,7 +733,7 @@ forecast.mdl_lst_reconcile_mo <- function(object, key_data, new_data = NULL, ...
   # Only the split level distributions are disaggregated
   fc_pos <- seq_len(nrow(key_data))[-nodes_above]
   split_dist <- fc_dist[match(split_nodes, fc_pos)]
-  is_normal <- all(map_lgl(split_dist, function(x) all(dist_types(x) == "dist_normal")))
+  is_normal <- all(map_lgl(split_dist, function(x) !anyNA(x) && all(stats::family(x) == "normal")))
   # Point forecast means can be computed in one step
   fc_mean <- split(fc_mean,col(fc_mean))
   if(is_normal) {
@@ -752,7 +752,7 @@ forecast.mdl_lst_reconcile_mo <- function(object, key_data, new_data = NULL, ...
     })
     fc_dist <- map2(fc_mean, transpose_dbl(map(fc_var, sqrt)), distributional::dist_normal)
 
-  } else if (all(map_lgl(split_dist, function(x) all(dist_types(x) == "dist_sample")))) {
+  } else if (all(map_lgl(split_dist, function(x) !anyNA(x) && all(stats::family(x) == "sample")))) {
     # Sample paths of the middle level series for each bottom level series
     mid_x <- lapply(fc_dist[match(mid_root_nodes, fc_pos)],
                     function(x) distributional::parameters(x)$x)
@@ -773,7 +773,7 @@ forecast.mdl_lst_reconcile_mo <- function(object, key_data, new_data = NULL, ...
   
   # Name the distributions by their response
   map(fc_dist, function(dist){
-    dist_variates(dist) <- dist_variates(fc[[1]])
+    variate_names(dist) <- variate_names(fc[[1]])
     dist
   })
 }
@@ -806,9 +806,8 @@ reconcile_fc_list <- function(fc, S, P, W, SP = NULL) {
   }
   
   fc_dist <- fc
-  dist_type <- lapply(fc_dist, function(x) unique(dist_types(x)))
-  dist_type <- unique(unlist(dist_type))
-  is_normal <- all(map_lgl(fc_dist, function(x) all(dist_types(x) == "dist_normal")))
+  is_normal <- all(map_lgl(fc_dist, function(x) !anyNA(x) && all(stats::family(x) == "normal")))
+  is_sample <- all(map_lgl(fc_dist, function(x) !anyNA(x) && all(stats::family(x) == "sample")))
   
   fc_mean <- as.matrix(invoke(cbind, map(fc_dist, mean)))
   fc_var <- transpose_dbl(map(fc_dist, distributional::variance))
@@ -816,12 +815,12 @@ reconcile_fc_list <- function(fc, S, P, W, SP = NULL) {
   # Apply to forecasts
   fc_mean <- as.matrix(SP%*%t(fc_mean))
   fc_mean <- split(fc_mean, row(fc_mean))
-  if(identical(dist_type, "dist_normal")){
+  if(is_normal){
     R1 <- cov2cor(W)
     W_h <- map(fc_var, function(var) diag(sqrt(var))%*%R1%*%t(diag(sqrt(var))))
     fc_var <- map(W_h, function(W) diag(SP%*%W%*%t(SP)))
     fc_dist <- map2(fc_mean, transpose_dbl(map(fc_var, sqrt)), distributional::dist_normal)
-  } else if (identical(dist_type, "dist_sample")) {
+  } else if (is_sample) {
     sample_size <- unique(unlist(lapply(fc_dist, function(x) unique(lengths(distributional::parameters(x)$x)))))
     if(length(sample_size) != 1L) abort("Cannot reconcile sample paths with different replication sizes.")
     sample_horizon <- unique(lengths(fc_dist))
@@ -845,7 +844,7 @@ reconcile_fc_list <- function(fc, S, P, W, SP = NULL) {
   
   # Name the distributions by their response
   map2(fc, fc_dist, function(fc, dist){
-    dist_variates(dist) <- dist_variates(fc)
+    variate_names(dist) <- variate_names(fc)
     dist
   })
 }

@@ -372,33 +372,23 @@ mable_apply <- function (.data, .f, ..., names_to = ".model") {
   return(.data)
 }
 
-# Type of each distribution in a vector, such as "dist_normal" or "dist_sample".
-# The internal storage of distributions differs between versions of
-# distributional, so this uses family().
-dist_types <- function(dist) {
-  out <- rep("dist_missing", length(dist))
-  obs <- !is.na(dist)
-  if(any(obs)) out[obs] <- paste0("dist_", stats::family(dist[obs]))
-  out
-}
-
 # Variate names of a distribution vector: `variates()` in newer versions of
 # distributional, and `dimnames()` in older versions.
-dist_variates <- function(x) {
-  if(has_variates()) distributional::variates(x) else dimnames(x)
+variate_names <- function(x) {
+  if(utils::packageVersion("distributional") > "0.9.0") {
+    distributional::variates(x)
+  } else {
+    dimnames(x)
+  }
 }
 
-`dist_variates<-` <- function(x, value) {
-  if(has_variates()) {
+`variate_names<-` <- function(x, value) {
+  if(utils::packageVersion("distributional") > "0.9.0") {
     distributional::variates(x) <- value
   } else {
     dimnames(x) <- value
   }
   x
-}
-
-has_variates <- function() {
-  exists("variates", envir = asNamespace("distributional"), inherits = FALSE)
 }
 
 # Check that the data underlying a mable does not already contain columns whose

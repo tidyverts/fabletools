@@ -193,7 +193,7 @@ test_that("model combinations with modified models", {
     mutate(a = bootstrap_iid(a, times = 50)) %>%
     mutate(c1 = (a + b) / 2, c2 = (b + a) / 2, c3 = (a_spec + b) / 2)
   fc <- forecast(select(cmbn, c1, c2, c3), h = 3)
-  expect_true(all(dist_types(fc$value) == "dist_sample"))
+  expect_true(all(stats::family(fc$value) == "sample"))
   expect_equal(unique(lengths(distributional::parameters(fc$value)$x)), 50)
   expect_equal(fc$.mean[fc$.model == "c1"], fc$.mean[fc$.model == "c2"], tolerance = 0.05)
 

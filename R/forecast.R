@@ -217,7 +217,7 @@ unnest_fable <- function(x, col, key, response, point_forecast) {
         vec_size(fc), NROW(new_data)
       ), call = NULL)
     }
-    dist_variates(fc) <- response
+    variate_names(fc) <- response
     new_data[[dist_col]] <- fc
     new_data[unique(c(index_var(new_data), dist_col, names(new_data)))]
   })
@@ -333,7 +333,7 @@ Does your model require extra variables to produce forecasts?", e$message))
     }
   }
   if(any(is_transformed)) {
-    if (identical(unique(dist_types(fc)), "dist_sample")) {
+    if (!anyNA(fc) && identical(unique(stats::family(fc)), "sample")) {
       fc <- distributional::dist_sample(
         .mapply(exec, list(bt[[1]], distributional::parameters(fc)$x), MoreArgs = NULL)
       )
@@ -406,11 +406,11 @@ forecast_mdl_ts_setup <- function(object, new_data, h) {
 
 # The forecast distribution of a model, named by its response(s)
 forecast_mdl_ts_finalise <- function(fc, resp_vars) {
-  dist_variates(fc) <- resp_vars
+  variate_names(fc) <- resp_vars
   fc
 }
 
-compute_point_forecasts <- function(distribution, measures, resp = dist_variates(distribution)){
+compute_point_forecasts <- function(distribution, measures, resp = variate_names(distribution)){
   map(measures, function(f){
     out <- f(distribution)
     # Empty distributions can give NULL or a vector rather than an empty point

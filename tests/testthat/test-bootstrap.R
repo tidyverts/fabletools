@@ -7,19 +7,19 @@ test_that("bootstrap_iid / bootstrap_block / simulate_iid", {
   fc_bi <- mbl %>%
     mutate(ets = bootstrap_iid(ets, times = 100)) %>%
     forecast(h = 12)
-  expect_true(all(dist_types(fc_bi$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_bi$value) == "sample"))
   expect_equal(unique(lengths(distributional::parameters(fc_bi$value)$x)), 100)
 
   fc_bb <- mbl %>%
     mutate(ets = bootstrap_block(ets, times = 100)) %>%
     forecast(h = 12)
-  expect_true(all(dist_types(fc_bb$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_bb$value) == "sample"))
   expect_equal(unique(lengths(distributional::parameters(fc_bb$value)$x)), 100)
 
   fc_sp <- mbl %>%
     mutate(ets = simulate_iid(ets, times = 100)) %>%
     forecast(h = 12)
-  expect_true(all(dist_types(fc_sp$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_sp$value) == "sample"))
   expect_equal(unique(lengths(distributional::parameters(fc_sp$value)$x)), 100)
 
   # Bootstrap distribution differs from analytical, but means are similar.
@@ -33,7 +33,7 @@ test_that("bootstrap_* modifiers work on mdl_lst columns (multiple series/models
   fc_multi <- mbl_multi %>%
     mutate(ets = bootstrap_iid(ets, times = 50)) %>%
     forecast(h = 12)
-  expect_true(all(dist_types(fc_multi$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_multi$value) == "sample"))
   expect_equal(n_keys(fc_multi), 2)
 
   # Each model column is modified independently.
@@ -43,7 +43,7 @@ test_that("bootstrap_* modifiers work on mdl_lst columns (multiple series/models
       lm = simulate_iid(lm, times = 50)
     ) %>%
     forecast(h = 12)
-  expect_true(all(dist_types(fc_mix$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_mix$value) == "sample"))
 })
 
 test_that("bootstrapped forecasts reconcile jointly (dist_sample branch)", {
@@ -65,7 +65,7 @@ test_that("bootstrapped forecasts reconcile jointly (dist_sample branch)", {
 
   fc_agg <- reconciled %>% forecast()
 
-  expect_true(all(dist_types(fc_agg$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_agg$value) == "sample"))
 
   tot <- fc_agg %>% dplyr::filter(is_aggregated(key)) %>% dplyr::pull(.mean)
   comp <- fc_agg %>%
@@ -111,7 +111,7 @@ test_that("modifiers keep the reconciliation of a model column, in either order"
     fit[[col]] <- modifiers[[i]](fit[[col]])
     expect_true(inherits(fit[[col]], "mdl_lst_reconcile"))
     fc <- forecast(fit, h = 3)
-    expect_true(all(dist_types(fc$value) == "dist_sample"))
+    expect_true(all(stats::family(fc$value) == "sample"))
     expect_true(is_coherent(fc))
   }
 
@@ -268,7 +268,7 @@ test_that("joint bootstrap aborts without enough shared residuals", {
     fc <- fit %>% mutate(ets = bootstrap_block(ets, times = 10, block_size = 12)) %>% forecast(h = 3),
     "overlapping period"
   )
-  expect_true(all(dist_types(fc$value) == "dist_sample"))
+  expect_true(all(stats::family(fc$value) == "sample"))
   expect_error(
     suppressWarnings(
       fit %>% mutate(ets = bootstrap_block(ets, times = 10, block_size = 24)) %>% forecast(h = 3)
@@ -306,7 +306,7 @@ test_that("bootstrap_iid/bootstrap_block/simulate_iid apply to a model specifica
 
   set.seed(1)
   fc_bi <- fit_bi %>% forecast(h = 6)
-  expect_true(all(dist_types(fc_bi$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_bi$value) == "sample"))
 
   # Applied to the spec, each series is bootstrapped independently, unlike
   # wrapping a fitted mdl_lst column (jointly, see tests above).
@@ -318,13 +318,13 @@ test_that("bootstrap_iid/bootstrap_block/simulate_iid apply to a model specifica
     model(ets = bootstrap_block(fable::ETS(value), times = 20))
   expect_true(inherits(fit_bb$ets[[1]], "mdl_bootstrap_block"))
   fc_bb <- fit_bb %>% forecast(h = 6)
-  expect_true(all(dist_types(fc_bb$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_bb$value) == "sample"))
 
   fit_si <- lung_deaths_long_tr %>%
     model(ets = simulate_iid(fable::ETS(value), times = 20))
   expect_true(inherits(fit_si$ets[[1]], "mdl_ts_sim"))
   fc_si <- fit_si %>% forecast(h = 6)
-  expect_true(all(dist_types(fc_si$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_si$value) == "sample"))
 
   # An unwrapped spec still fits and forecasts normally.
   fit_plain <- lung_deaths_long_tr %>% model(ets = fable::ETS(value))
@@ -358,14 +358,14 @@ test_that("deprecated forecast()/generate() bootstrap/simulate arguments still w
     fc <- mbl %>% forecast(h = 12, bootstrap = TRUE, times = 50),
     "bootstrap_iid"
   )
-  expect_true(all(dist_types(fc$value) == "dist_sample"))
+  expect_true(all(stats::family(fc$value) == "sample"))
   expect_equal(unique(lengths(distributional::parameters(fc$value)$x)), 50)
 
   lifecycle::expect_deprecated(
     fc <- mbl %>% forecast(h = 12, simulate = TRUE, times = 50),
     "simulate_iid"
   )
-  expect_true(all(dist_types(fc$value) == "dist_sample"))
+  expect_true(all(stats::family(fc$value) == "sample"))
 
   lifecycle::expect_deprecated(
     gen <- generate(mbl$ets[[1]], h = 12, times = 3, bootstrap = TRUE),
@@ -468,7 +468,7 @@ test_that("modifier arguments are checked", {
     "Can't draw blocks of 12 consecutive residuals"
   )
   fc <- fit_short %>% mutate(naive = bootstrap_block(naive, times = 5, block_size = 3)) %>% forecast(h = 2)
-  expect_true(all(dist_types(fc$value) == "dist_sample"))
+  expect_true(all(stats::family(fc$value) == "sample"))
 })
 
 test_that("model summaries show the modifiers of a model", {
