@@ -446,5 +446,5 @@ check_reserved_names <- function(object, new_data = NULL, key = ".model",
 
 # Split a matrix into a list of its columns, keeping columns without any rows
 split_cols <- function(x){
-  lapply(seq_len(NCOL(x)), function(i) x[, i])
+  lapply(seq_len(NCOL(x)), function(i) unname(x[, i]))
 }
