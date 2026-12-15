@@ -303,7 +303,7 @@ composite_row.mdl_df_combination <- function(x, i) {
 
 #' @export
 response_vars.mdl_df_combination <- function(x) {
-  model_col_response(x[[1L]])
+  unique(unlist(map(unclass(x), model_col_response), use.names = FALSE))
 }
 
 # ---- Combined models (N-way convolution solved in one step) ----

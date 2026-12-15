@@ -1,8 +1,9 @@
 globalVariables("self")
 
 # Estimate a decomposition model for a single series, as a decomposition
-# composite (`mdl_df_decomposition`) with one row: the decomposition model (named
-# after its method, e.g. `stl`), followed by the models of its components.
+# composite (`mdl_df_decomposition`) with one row: the decomposition model
+# (named `dcmp`, after the argument of decomposition_model() giving it), and the
+# models of its components.
 estimate_decomposition <- function(.data, .model){
   dcmp <- .model$extra$dcmp
   specs <- .model$extra$models
@@ -74,20 +75,27 @@ Please check that you have specified the decomposition models appropriately.")
   }
 
   # Components are named after their response, unless named in the
-  # specification. The decomposition is named after its method.
-  dcmp_nm <- make.names(tolower(method))
+  # specification. The decomposition is named `dcmp`, which identifies it.
+  cmp_nms <- c(names(name_parts(mdls, names2(specs))), names(mdls_default))
+  if(dcmp_col %in% cmp_nms) {
+    abort(sprintf(
+      "The models of a decomposition model's components can't be named `%s`, which names its decomposition.",
+      dcmp_col
+    ))
+  }
   cols <- map(c(list(dcmp_fit), parts), as_model_col)
-  names(cols) <- make_unique_names(c(
-    dcmp_nm, names(name_parts(mdls, names2(specs))), names(mdls_default)
-  ))
+  names(cols) <- c(dcmp_col, make_unique_names(cmp_nms))
 
   new_composite(
     cols, "mdl_df_decomposition",
-    decomposition = names(cols)[[1L]], dcmp_method = method,
+    dcmp_method = method,
     single = length(mdls) == 1 && length(mdls_default) == 0,
     spec = .model
   )
 }
+
+# The name of the column of a decomposition composite holding its decomposition
+dcmp_col <- "dcmp"
 
 # The response variable(s) of an estimated model or composite
 part_response <- function(x) {
@@ -111,8 +119,8 @@ decomposition_data <- function(dcmp_fit, data) {
 composite_row.mdl_df_decomposition <- function(x, i) {
   parts <- composite_row_parts(x, i)
   if(!is.null(null <- first_null_model(parts))) return(null)
-  dcmp_fit <- parts[[x%@%"decomposition"]]
-  components <- parts[names(parts) != x%@%"decomposition"]
+  dcmp_fit <- parts[[dcmp_col]]
+  components <- parts[names(parts) != dcmp_col]
   method <- x%@%"dcmp_method"
 
   fit <- if(isTRUE(x%@%"single")) {
@@ -129,30 +137,29 @@ composite_row.mdl_df_decomposition <- function(x, i) {
 
 #' @export
 response_vars.mdl_df_decomposition <- function(x) {
-  model_col_response(x[[x%@%"decomposition"]])
+  model_col_response(x[[dcmp_col]])
 }
 
 #' @export
 components.mdl_df_decomposition <- function(object, ...) {
-  components(object[[object%@%"decomposition"]], ...)
+  components(object[[dcmp_col]], ...)
 }
 
 # A decomposition model is refit by decomposing the new data, and refitting
 # each component model to its decomposed component.
 #' @export
 refit.mdl_df_decomposition <- function(object, new_data, ...) {
-  dcmp_nm <- object%@%"decomposition"
-  dcmp_col <- object[[dcmp_nm]]
+  dcmps <- object[[dcmp_col]]
   if(is.data.frame(new_data)) new_data <- list(new_data)
   new_data <- rep_len(new_data, vec_size(object))
-  dcmp_fits <- map2(vec_data(dcmp_col), new_data, function(m, dt) {
+  dcmp_fits <- map2(vec_data(dcmps), new_data, function(m, dt) {
     if(is_null_model(m)) m else estimate(dt, m$model)
   })
   cmp_data <- map2(dcmp_fits, new_data, function(m, dt) {
     if(is_null_model(m)) dt else decomposition_data(m, dt)
   })
   out <- unclass(object)
-  out[[dcmp_nm]] <- restore_composite(dcmp_fits, dcmp_col)
+  out[[dcmp_col]] <- restore_composite(dcmp_fits, dcmps)
   parts <- model_parts(object)
   out[parts] <- lapply(out[parts], refit, new_data = cmp_data, ...)
   restore_composite(out, object)
@@ -238,7 +245,7 @@ interpolate.decomposition_model_single <- function(object, new_data, specials, .
 #' method, giving a combination model for the response of the decomposition.
 #' 
 #' A decomposition model is estimated as a [model data frame][model_data_frame]
-#' of its models: the decomposition (named after its method, such as `stl`),
+#' of its models: the decomposition (named `dcmp`),
 #' followed by the model of each component (named after its response, such as
 #' `season_adjust`, unless named in `...`). The forecasts (and other results)
 #' computed from the mable are those of the decomposition model, labelled by

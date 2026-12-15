@@ -3,7 +3,7 @@
 # A composite model (such as a decomposition or combination model) is stored as
 # a model data frame (`mdl_df`) of the models it is made from, with a subclass
 # (`mdl_df_decomposition`, `mdl_df_combination`) saying how they combine. In a
-# mable, its model columns are shown as its parts (such as `dcmp$stl
+# mable, its model columns are shown as its parts (such as `dcmp$dcmp
 # $season_adjust $season_year`), and modifiers (such as `bootstrap_iid()`)
 # apply to its parts jointly as for any other model data frame.
 #
@@ -69,7 +69,7 @@ restore_composite <- function(x, from) {
 # The names of a model data frame's model columns that modifiers apply to. The
 # decomposition of a decomposition model isn't forecast, and so isn't modified.
 model_parts <- function(x) {
-  setdiff(names(x), x %@% "decomposition")
+  if (inherits(x, "mdl_df_decomposition")) setdiff(names(x), dcmp_col) else names(x)
 }
 
 # A model column from an estimated model (`mdl_ts`) or composite.
@@ -286,8 +286,7 @@ vec_cast_composite <- function(x, to, ...) {
 check_composite_compatible <- function(x, y, ...) {
   same <- identical(class(x), class(y)) && identical(names(x), names(y)) &&
     identical(x %@% "weights", y %@% "weights") &&
-    identical(x %@% "depends", y %@% "depends") &&
-    identical(x %@% "decomposition", y %@% "decomposition")
+    identical(x %@% "depends", y %@% "depends")
   if (!same) {
     vctrs::stop_incompatible_type(
       x, y, ..., details = "Composite models can only be combined with composites of the same models."

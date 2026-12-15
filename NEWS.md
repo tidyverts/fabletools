@@ -32,7 +32,7 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   `combination_weighted()`, `mean()`, `sum()` and `weighted.mean()`) are now
   model data frames of the models they are made from, rather than a single
   model hiding its parts. A decomposition model is a model data frame of its
-  decomposition (named after its method, such as `stl`) and the models of its
+  decomposition (named `dcmp`) and the models of its
   components (named after their response, such as `season_adjust`), and a
   combination model has a column for each model (named after the model, such
   as `ets`, unless named in `...`). Unlike other model data frames, results

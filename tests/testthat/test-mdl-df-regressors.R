@@ -246,7 +246,7 @@ test_that("models with forecast regressors are part of other composites", {
     sys = cbind(fable::TSLM(value ~ x), fable::RW(x)),
     ets = fable::ETS(value)
   )
-  expect_named(fit$dcmp, c("stl", "season_adjust", "season_year"))
+  expect_named(fit$dcmp, c("dcmp", "season_adjust", "season_year"))
   expect_s3_class(fit$dcmp$season_adjust, "mdl_df_conditional")
   expect_named(fit$cmbn, c("tslm", "ets"))
 

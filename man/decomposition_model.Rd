@@ -24,7 +24,7 @@ method, giving a combination model for the response of the decomposition.
 }
 \details{
 A decomposition model is estimated as a \link[=model_data_frame]{model data frame}
-of its models: the decomposition (named after its method, such as \code{stl}),
+of its models: the decomposition (named \code{dcmp}),
 followed by the model of each component (named after its response, such as
 \code{season_adjust}, unless named in \code{...}). The forecasts (and other results)
 computed from the mable are those of the decomposition model, labelled by

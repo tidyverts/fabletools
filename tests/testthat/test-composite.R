@@ -8,9 +8,9 @@ test_that("decomposition models are model data frames of their models", {
     named = decomposition_model(feasts::STL(value), sa = fable::NAIVE(season_adjust))
   )
   expect_s3_class(fit$dcmp, c("mdl_df_decomposition", "mdl_df_composite", "mdl_df"))
-  expect_named(fit$dcmp, c("stl", "season_adjust", "season_year"))
-  expect_named(fit$named, c("stl", "sa", "season_year"))
-  expect_equal(model_sum(fit$dcmp$stl[[1]]), "STL")
+  expect_named(fit$dcmp, c("dcmp", "season_adjust", "season_year"))
+  expect_named(fit$named, c("dcmp", "sa", "season_year"))
+  expect_equal(model_sum(fit$dcmp$dcmp[[1]]), "STL")
   expect_equal(response_vars(fit), "value")
 
   # Results are those of the combined model, labelled by its column
@@ -23,7 +23,7 @@ test_that("decomposition models are model data frames of their models", {
   # The components are those of its decomposition
   cmp <- components(select(fit, dcmp))
   expect_equal(unique(cmp$.model), "dcmp")
-  expect_equal(cmp$season_adjust, components(fit$dcmp$stl[[1]])$season_adjust)
+  expect_equal(cmp$season_adjust, components(fit$dcmp$dcmp[[1]])$season_adjust)
 
   # Its models can be used on their own (but not in the mable, as their
   # responses differ)
@@ -37,7 +37,7 @@ test_that("decomposition models are model data frames of their models", {
   expect_s3_class(filter(fit, TRUE)$dcmp, "mdl_df_decomposition")
   both <- vctrs::vec_rbind(fit$dcmp, fit$dcmp)
   expect_s3_class(both, "mdl_df_decomposition")
-  expect_equal(both %@% "decomposition", "stl")
+  expect_named(both, names(fit$dcmp))
   expect_equal(NROW(both), 2)
   expect_error(vctrs::vec_rbind(fit$dcmp, fit$named), class = "vctrs_error_incompatible_type")
 })
@@ -52,7 +52,7 @@ test_that("decomposition models are refit to the decomposition of new data", {
   refitted <- refit(fit, us_deaths)
   direct <- model(us_deaths, m = spec)
   expect_equal(
-    refitted$m$stl[[1]]$fit, direct$m$stl[[1]]$fit
+    refitted$m$dcmp[[1]]$fit, direct$m$dcmp[[1]]$fit
   )
   expect_equal(NROW(refitted$m$season_adjust[[1]]$data), NROW(us_deaths))
   expect_equal(
@@ -131,7 +131,7 @@ test_that("composite models nest", {
   boot <- mutate(fit, zero = bootstrap_iid(dcmp - dcmp, times = 10))
   expect_s3_class(boot$zero$dcmp$season_adjust[[1]], "mdl_bootstrap_iid")
   # The decomposition isn't forecast, and so isn't bootstrapped
-  expect_false(inherits(boot$zero$dcmp$stl[[1]], "mdl_bootstrap_iid"))
+  expect_false(inherits(boot$zero$dcmp$dcmp[[1]], "mdl_bootstrap_iid"))
   sim <- generate(select(boot, zero), h = 3, times = 2)
   expect_equal(sim$.sim, rep(0, 6))
 })
