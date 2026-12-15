@@ -91,7 +91,20 @@ model_col_response <- function(x){
 #' of a model, not across models.
 #'
 #' [interpolate()] requires a mable with a single model column, which can't be
-#' a model data frame.
+#' a model data frame (other than a composite model).
+#'
+#' @section Composite models:
+#' Composite models, such as [decomposition_model()] and [combination_model()]
+#' (or model columns combined with arithmetic, e.g. `(ets + arima)/2`), are
+#' model data frames of the models they are made from. Unlike other model data
+#' frames, the results computed from a composite are those of the combined
+#' model, labelled by its column name (e.g. `"dcmp"`), and its models are
+#' modified, refit and printed as for other model data frames. A composite can
+#' contain other composites, but not other model data frames.
+#'
+#' As model data frames are data frames, they are spliced into columns by
+#' [dplyr::mutate()] unless named (so use `mutate(fit, avg = mean(ets, arima))`
+#' rather than `mutate(fit, mean(ets, arima))`).
 #'
 #' @param ... Model columns (`mdl_lst`) or model data frames (`mdl_df`) to
 #' combine.

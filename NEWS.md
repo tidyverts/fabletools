@@ -27,6 +27,24 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   `bootstrap_block()` sample jointly across all of its models (using the same
   resampled time points). Reconciliation is applied to model columns before
   combining them.
+* Composite models (`decomposition_model()` and `combination_model()`, and
+  combinations of models with arithmetic, `combination_ensemble()`,
+  `combination_weighted()`, `mean()`, `sum()` and `weighted.mean()`) are now
+  model data frames of the models they are made from, rather than a single
+  model hiding its parts. A decomposition model is a model data frame of its
+  decomposition (named after its method, such as `stl`) and the models of its
+  components (named after their response, such as `season_adjust`), and a
+  combination model has a column for each model (named after the model, such
+  as `ets`, unless named in `...`). Unlike other model data frames, results
+  computed from the mable (such as `forecast()`) are those of the combined
+  model, labelled by its column name. Composites nest, `components()` of a
+  decomposition model gives its decomposition, `bootstrap_iid()` and
+  `bootstrap_block()` sample jointly across all of their models, and
+  `refit()` refits a decomposition model to the decomposition of the new data.
+  Combining model columns of a mable (e.g. `mutate(fit, avg = (ets + arima)/2)`)
+  gives the same combination as `combination_model()`, while combining
+  individual models (`mdl_ts`) is no longer supported. `conformal_scp()` and
+  `stream()` (for decomposition models) don't yet support composite models.
 * Added `bootstrap_iid()`, `bootstrap_block()`, and `simulate_iid()`, which
   wrap a fitted model (via `mutate()`) so that `forecast()`/`generate()`
   produce forecasts from bootstrapped or simulated sample paths instead of

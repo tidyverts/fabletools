@@ -76,8 +76,23 @@ each of its model columns separately, as reconciliation is across the series
 of a model, not across models.
 
 \code{\link[=interpolate]{interpolate()}} requires a mable with a single model column, which can't be
-a model data frame.
+a model data frame (other than a composite model).
 }
+\section{Composite models}{
+
+Composite models, such as \code{\link[=decomposition_model]{decomposition_model()}} and \code{\link[=combination_model]{combination_model()}}
+(or model columns combined with arithmetic, e.g. \code{(ets + arima)/2}), are
+model data frames of the models they are made from. Unlike other model data
+frames, the results computed from a composite are those of the combined
+model, labelled by its column name (e.g. \code{"dcmp"}), and its models are
+modified, refit and printed as for other model data frames. A composite can
+contain other composites, but not other model data frames.
+
+As model data frames are data frames, they are spliced into columns by
+\code{\link[dplyr:mutate]{dplyr::mutate()}} unless named (so use \code{mutate(fit, avg = mean(ets, arima))}
+rather than \code{mutate(fit, mean(ets, arima))}).
+}
+
 \examples{
 \dontshow{if (requireNamespace("fable", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 library(fable)
