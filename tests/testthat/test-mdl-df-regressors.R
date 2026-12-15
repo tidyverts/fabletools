@@ -1,0 +1,306 @@
+reg_data <- local({
+  set.seed(2026)
+  n <- NROW(us_deaths)
+  z <- cumsum(rnorm(n))
+  x <- 50 + z + cumsum(rnorm(n))
+  dplyr::mutate(us_deaths, z = z, x = x, value = 3 * x + rnorm(n))
+})
+reg_data_tr <- reg_data[1:60, ]
+reg_future <- reg_data[61:63, ]
+
+test_that("model data frame specifications are estimated into model data frames", {
+  skip_if_not_installed("fable")
+
+  spec <- cbind(fable::TSLM(value ~ x), fable::ARIMA(x ~ pdq(1, 1, 0) + PDQ(0, 0, 0)))
+  expect_s3_class(spec, "mdl_spec")
+  fit <- model(reg_data_tr, sys = spec)
+  expect_s3_class(fit$sys, c("mdl_df_conditional", "mdl_df_composite", "mdl_df"))
+  # Models are named by their response
+  expect_named(fit$sys, c("value", "x"))
+  expect_equal(fit$sys %@% "depends", list(value = c(x = "x"), x = set_names(character(), character())))
+  expect_equal(response_vars(fit), "value")
+
+  # The results are those of its output, labelled by its column
+  expect_equal(unique(accuracy(fit)$.model), "sys")
+  expect_equal(unique(augment(fit)$.model), "sys")
+  expect_equal(
+    fitted(fit)$.fitted,
+    fitted(fit$sys$value[[1]])$.fitted
+  )
+  # Generics describing the models give results for each model
+  expect_equal(unique(tidy(fit)$.model), c("sys$value", "sys$x"))
+
+  # Names given are kept, and models with the same response are named after
+  # their model
+  fit <- model(
+    reg_data_tr,
+    sys = cbind(lm = fable::TSLM(value ~ x), fable::ETS(value), fable::NAIVE(value), fable::RW(x))
+  )
+  expect_named(fit$sys, c("lm", "ets", "naive", "x"))
+
+  # Specifications without dependencies give a plain model data frame
+  fit <- model(reg_data_tr, grp = cbind(fable::NAIVE(value), fable::SNAIVE(value)))
+  expect_identical(class(fit$grp), class(new_mdl_df()))
+  expect_equal(unique(forecast(fit, h = 2)$.model), c("grp$naive", "grp$snaive"))
+
+  # Unnamed model data frame specifications are extended with their models
+  spec <- cbind(cbind(fable::TSLM(value ~ x), fable::RW(x)), fable::NAIVE(value))
+  expect_length(spec$extra$models, 3)
+})
+
+test_that("regressors are forecast from their models", {
+  skip_if_not_installed("fable")
+
+  data <- dplyr::bind_rows(
+    dplyr::mutate(tibble::as_tibble(reg_data_tr), key = "a"),
+    dplyr::mutate(tibble::as_tibble(reg_data_tr), key = "b", x = x + 10, value = value + 30)
+  )
+  data <- tsibble::as_tsibble(data, key = key, index = index)
+  fit <- model(data, sys = cbind(fable::TSLM(value ~ x), fable::RW(x)))
+
+  # Parametric forecasts use the mean forecasts of the regressors, with one
+  # warning for all series
+  expect_warning(
+    fc <- forecast(fit, h = 3),
+    "use the mean forecasts of `x`", class = "fabletools_warning_regressor_means"
+  ) |> expect_no_warning(class = "fabletools_warning_regressor_means")
+
+  manual <- forecast(fit$sys$x[[1]], h = 3)
+  manual <- forecast(
+    fit$sys$value[[1]],
+    new_data = dplyr::mutate(tsibble::new_data(fit$sys$x[[1]]$data, 3), x = mean(manual))
+  )
+  expect_equal(fc$.mean[fc$key == "a"], mean(manual))
+  expect_equal(
+    distributional::variance(fc$value[fc$key == "a"]),
+    distributional::variance(manual)
+  )
+
+  # Sample path forecasts include the uncertainty of the regressors
+  sim <- mutate(fit, sys = simulate_iid(sys, times = 2000))
+  set.seed(1)
+  expect_no_warning(fc_sim <- forecast(sim, h = 3))
+  expect_s3_class(fc_sim$value, "distribution")
+  expect_true(all(
+    distributional::variance(fc_sim$value[fc_sim$key == "a"])[2:3] >
+      distributional::variance(manual)[2:3]
+  ))
+  expect_equal(fc_sim$.mean, fc$.mean, tolerance = 0.02)
+
+  # As do specifications modified to forecast from sample paths
+  fit_spec <- model(data, sys = simulate_iid(cbind(fable::TSLM(value ~ x), fable::RW(x)), times = 100))
+  expect_s3_class(composite_row(fit_spec$sys, 1L), "mdl_ts_sim")
+  expect_length(distributional::parameters(forecast(fit_spec, h = 2)$value[[1]])$x[[1]], 100)
+
+  # Time-varying transformation parameters can be forecast by their models
+  fit_param <- model(reg_data_tr, sys = cbind(fable::TSLM(resp(value) / x ~ trend()), fable::RW(x)))
+  expect_equal(fit_param$sys %@% "depends", fit$sys %@% "depends")
+  fc_param <- forecast(mutate(fit_param, sys = simulate_iid(sys, times = 100)), h = 3)
+  expect_false(anyNA(fc_param$.mean))
+
+  # generate() always simulates the regressors
+  gen <- generate(fit, h = 3, times = 3)
+  expect_named(gen, c("key", ".model", "index", ".rep", ".sim"))
+  expect_equal(NROW(gen), 18)
+})
+
+test_that("regressors given in new_data are used instead of their models", {
+  skip_if_not_installed("fable")
+
+  fit <- model(reg_data_tr, sys = cbind(fable::TSLM(value ~ x + z), fable::RW(x)))
+  # Regressors without a model are taken from new_data
+  expect_warning(
+    fc <- forecast(fit, new_data = reg_future[c("index", "z")]),
+    class = "fabletools_warning_regressor_means"
+  )
+  expect_error(
+    suppressWarnings(forecast(fit, h = 3)),
+    "Unable to compute required variables"
+  )
+
+  # Regressors given in new_data are used, without a warning
+  expect_no_warning(fc <- forecast(fit, new_data = reg_future))
+  expect_equal(
+    fc$.mean,
+    mean(forecast(fit$sys$value[[1]], new_data = reg_future))
+  )
+})
+
+test_that("regressors of regressors are forecast in order", {
+  skip_if_not_installed("fable")
+
+  spec <- cbind(fable::TSLM(value ~ x), fable::TSLM(x ~ z), fable::RW(z))
+  fit <- model(reg_data_tr, sys = spec)
+  expect_named(fit$sys, c("value", "x", "z"))
+  expect_equal(conditional_outputs(fit$sys), "value")
+  fc <- suppressWarnings(forecast(fit, h = 3))
+
+  z <- mean(forecast(fit$sys$z[[1]], h = 3))
+  future <- dplyr::mutate(tsibble::new_data(reg_data_tr, 3), z = z)
+  future$x <- mean(forecast(fit$sys$x[[1]], new_data = future))
+  expect_equal(fc$.mean, mean(forecast(fit$sys$value[[1]], new_data = future)))
+
+  # Regressors are simulated from the simulated paths of their regressors
+  sim <- mutate(fit, sys = simulate_iid(sys, times = 50))
+  expect_no_warning(gen <- generate(sim, h = 3, times = 2))
+  expect_equal(NROW(gen), 6)
+  expect_s3_class(forecast(sim, h = 3)$value, "distribution")
+
+  # Lagged regressors use the regressors' paths
+  fit <- model(reg_data_tr, sys = cbind(fable::TSLM(value ~ lag(x)), fable::RW(x)))
+  expect_false(anyNA(suppressWarnings(forecast(fit, h = 3))$.mean))
+  expect_false(anyNA(generate(fit, h = 3, times = 2)$.sim))
+})
+
+test_that("invalid model data frame specifications", {
+  skip_if_not_installed("fable")
+
+  expect_error(
+    model(reg_data_tr, cbind(fable::TSLM(value ~ x), fable::RW(x), fable::NAIVE(x)), .safely = FALSE),
+    "`x` is modelled by more than one model"
+  )
+  expect_error(
+    model(reg_data_tr, cbind(fable::TSLM(value ~ x), fable::TSLM(x ~ value)), .safely = FALSE),
+    "depend on each other"
+  )
+  expect_error(
+    model(reg_data_tr, cbind(fable::NAIVE(value), fable::NAIVE(x)), .safely = FALSE),
+    "must model the same response"
+  )
+
+  # Alternative models can't be one part of another model, but they can be
+  # ensembled
+  skip_if_not_installed("feasts")
+  expect_error(
+    model(
+      reg_data_tr,
+      decomposition_model(feasts::STL(value), cbind(fable::NAIVE(season_adjust), fable::RW(season_adjust))),
+      .safely = FALSE
+    ),
+    "several outputs can't be part of another model"
+  )
+  fit <- model(
+    reg_data_tr,
+    cmbn = combination_model(cbind(fable::NAIVE(value), fable::RW(value ~ drift())), fable::ETS(value))
+  )
+  expect_named(fit$cmbn, c("naive", "rw", "ets"))
+})
+
+test_that("alternative models can share the models of their regressors", {
+  skip_if_not_installed("fable")
+
+  fit <- model(
+    reg_data_tr,
+    sys = cbind(lm = fable::TSLM(value ~ x), arima = fable::ARIMA(value ~ x + pdq(0, 0, 1) + PDQ(0, 0, 0)), fable::RW(x))
+  )
+  expect_s3_class(fit$sys, "mdl_df_conditional")
+  expect_false(is_composite(fit$sys))
+  expect_equal(response_vars(fit), "value")
+  expect_equal(conditional_outputs(fit$sys), c("lm", "arima"))
+
+  fc <- suppressWarnings(forecast(fit, h = 3))
+  expect_equal(unique(fc$.model), c("sys$lm", "sys$arima"))
+  expect_equal(unique(accuracy(fit)$.model), c("sys$lm", "sys$arima"))
+  expect_equal(unique(glance(fit)$.model), c("sys$lm", "sys$arima", "sys$x"))
+
+  # Their ensemble combines the outputs, each with the model of its regressors
+  ens <- mutate(fit, ens = combination_ensemble(sys))
+  expect_named(ens$ens, c("lm", "arima"))
+  expect_named(ens$ens$lm, c("lm", "x"))
+  fc_ens <- suppressWarnings(forecast(select(ens, ens), h = 3))
+  expect_equal(
+    fc_ens$.mean,
+    (fc$.mean[fc$.model == "sys$lm"] + fc$.mean[fc$.model == "sys$arima"]) / 2
+  )
+
+  # Joint bootstrapping draws the same time points for every model
+  boot <- mutate(fit, sys = bootstrap_iid(sys, times = 20))
+  expect_s3_class(boot$sys, c("mdl_df_bootstrap_iid", "mdl_df_conditional"))
+  expect_warning(fc_boot <- forecast(boot, h = 3), "residuals for different time points")
+  expect_equal(unique(fc_boot$.model), c("sys$lm", "sys$arima"))
+
+  # So the outputs are simulated from the same paths of their regressors
+  fit <- model(reg_data_tr, sys = cbind(a = fable::TSLM(value ~ x), b = fable::TSLM(value ~ x), fable::RW(x)))
+  boot <- mutate(fit, sys = bootstrap_iid(sys, times = 5))
+  gen <- suppressWarnings(generate(boot, h = 3, times = 4))
+  expect_equal(gen$.sim[gen$.model == "sys$a"], gen$.sim[gen$.model == "sys$b"])
+
+  # Results without models have the structure of the outputs' results
+  expect_equal(
+    names(forecast(fit[0, ], h = 3)),
+    names(fc)
+  )
+})
+
+test_that("models with forecast regressors are part of other composites", {
+  skip_if_not_installed("fable")
+  skip_if_not_installed("feasts")
+
+  fit <- model(
+    reg_data_tr,
+    dcmp = decomposition_model(
+      feasts::STL(value),
+      cbind(fable::TSLM(season_adjust ~ x), fable::RW(x))
+    ),
+    cmbn = (cbind(fable::TSLM(value ~ x), fable::RW(x)) + fable::ETS(value)) / 2,
+    sys = cbind(fable::TSLM(value ~ x), fable::RW(x)),
+    ets = fable::ETS(value)
+  )
+  expect_named(fit$dcmp, c("stl", "season_adjust", "season_year"))
+  expect_s3_class(fit$dcmp$season_adjust, "mdl_df_conditional")
+  expect_named(fit$cmbn, c("tslm", "ets"))
+
+  expect_warning(fc <- forecast(fit, h = 3), class = "fabletools_warning_regressor_means")
+  expect_false(anyNA(fc$.mean))
+  expect_equal(
+    fc$.mean[fc$.model == "cmbn"],
+    (fc$.mean[fc$.model == "sys"] + fc$.mean[fc$.model == "ets"]) / 2
+  )
+
+  # Combinations count the sample paths of their models' outputs
+  sim <- mutate(fit, cmbn = (simulate_iid(sys, times = 30) + ets) / 2)
+  fc_sim <- forecast(select(sim, cmbn), h = 2)
+  expect_length(distributional::parameters(fc_sim$value[[1]])$x[[1]], 30)
+})
+
+test_that("models with forecast regressors are refit and cross-validated", {
+  skip_if_not_installed("fable")
+
+  fit <- model(reg_data_tr, sys = cbind(fable::TSLM(value ~ x), fable::RW(x)))
+  refitted <- refit(fit, reg_data)
+  expect_s3_class(refitted$sys, "mdl_df_conditional")
+  expect_equal(refitted$sys %@% "depends", fit$sys %@% "depends")
+  expect_equal(NROW(refitted$sys$x[[1]]$data), NROW(reg_data))
+
+  cv <- tsibble::stretch_tsibble(reg_data_tr, .init = 50, .step = 5)
+  fit_cv <- model(cv, sys = cbind(fable::TSLM(value ~ x), fable::RW(x)))
+  fc_cv <- suppressWarnings(forecast(fit_cv, h = 2))
+  expect_equal(NROW(fc_cv), 2 * dplyr::n_distinct(cv$.id))
+  acc <- accuracy(fc_cv, reg_data)
+  # Ex-ante forecasts are less accurate than those using the observed regressors
+  fc_known <- forecast(
+    model(cv, sys = fable::TSLM(value ~ x)),
+    new_data = tsibble::new_data(cv, 2) |>
+      dplyr::left_join(tibble::as_tibble(reg_data)[c("index", "x")], by = "index")
+  )
+  expect_gt(acc$RMSE, accuracy(fc_known, reg_data)$RMSE)
+})
+
+test_that("models with forecast regressors with failed estimation", {
+  skip_if_not_installed("fable")
+
+  data <- dplyr::bind_rows(
+    dplyr::mutate(tibble::as_tibble(reg_data_tr), key = "a"),
+    dplyr::mutate(tibble::as_tibble(reg_data_tr), key = "b", x = NA_real_)
+  )
+  data <- tsibble::as_tsibble(data, key = key, index = index)
+  expect_warning(
+    fit <- model(data, sys = cbind(fable::TSLM(value ~ x), fable::ARIMA(x))),
+    "error encountered"
+  )
+  expect_s3_class(fit$sys, "mdl_df_conditional")
+  expect_true(is_null_model(fit$sys$x[[2]]))
+  fc <- suppressWarnings(forecast(fit, h = 2))
+  expect_true(all(is.na(fc$.mean[fc$key == "b"])))
+  expect_false(anyNA(fc$.mean[fc$key == "a"]))
+})
