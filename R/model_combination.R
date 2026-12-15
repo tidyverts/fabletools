@@ -261,9 +261,10 @@ model_sum.model_combination <- function(x) {
 sim_times <- function(m) {
   if(inherits(m, "mdl_ts_sim")) return(m%@%"times")
   fit <- m[["fit"]]
-  if(!inherits(fit, "decomposition_model") || !inherits(fit, "model_combination")) {
-    return(0)
+  if(inherits(fit, "decomposition_model_single")) {
+    return(sim_times(attr(fit, "component_model")))
   }
+  if(!inherits(fit, "model_combination")) return(0)
   max(0, map_dbl(fit[["models"]], sim_times))
 }
 
