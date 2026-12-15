@@ -288,3 +288,12 @@ test_that("Combining mables with rbind() and vec_rbind() gives valid keys", {
   expect_identical(n_keys(empty), 0L)
   expect_identical(NROW(forecast(empty, h = 1)), 0L)
 })
+
+test_that("fitted values and residuals of models are unnamed", {
+  skip_if_not_installed("fable")
+  # Refitted TSLM() models store these with row names
+  fit <- model(us_deaths_tr, lm = fable::TSLM(value ~ trend())) %>%
+    refit(us_deaths, reestimate = FALSE)
+  expect_null(names(fitted(fit)$.fitted))
+  expect_null(names(residuals(fit)$.resid))
+})

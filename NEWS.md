@@ -12,6 +12,8 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 
 ## New features
 
+* `get_frequencies()` now accepts mixtime time units (e.g.
+  `mixtime::cal_gregorian$year(1L)`), so they can be used as seasonal periods.
 * Model columns from the same mable can now be combined with `cbind()` (e.g.
   `mutate(fit, joint = cbind(ets, arima))`) into an experimental model data
   frame (the `mdl_df` class, see `?model_data_frame`): a data frame of model
@@ -109,6 +111,25 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 
 ## Bug fixes
 
+* Fixed multi-step fitted values (`fitted()` with `h > 1`) not finding the
+  `hfitted()` and `refit()` methods of models whose fit has more than one class,
+  such as `decomposition_model()` and `ARFIMA()`. This warned that no method
+  existed even when values were returned. Decomposition models with a single
+  `ETS()` or `ARIMA()` component model now use its `hfitted()` method, giving the
+  same values as that model, rather than repeatedly refitting it.
+* Fixed `decomposition_model()` with a single component model (usual for
+  non-seasonal data) losing that model's specification and transformation.
+  Forecasts from a transformed component (such as `log(season_adjust)`) were
+  returned on the transformed scale, and components with exogenous regressors
+  couldn't be forecast.
+* Fixed `refit()` and `interpolate()` erroring for a `decomposition_model()`
+  whose single component model uses exogenous regressors.
+* Fixed arithmetic with models from `decomposition_model()` which have several
+  component models, such as `(dcmp + snaive)/2`. It split them into their
+  component models, which gave an error about differing response variables, or
+  silently ignored the transformation of the decomposed response (such as
+  `STL(log(y))`) when another model was listed first.
+* Fixed negating a model column of a mable (such as `-ets`) giving an error.
 * Fixed `CRPS()` silently approximating the score of sample distributions from
   their quantiles instead of computing it exactly from the samples
   (@hendersontrent, #446).

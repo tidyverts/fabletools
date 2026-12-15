@@ -8,4 +8,6 @@ tests/testthat/Rplots.pdf
 revdep
 docs
 /.claude/
+
+_dev/
 .DS_Store

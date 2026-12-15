@@ -13,6 +13,7 @@
 \alias{get_frequencies.character}
 \alias{get_frequencies.Period}
 \alias{get_frequencies.mixtime::mixtime}
+\alias{get_frequencies.mixtime::mt_unit}
 \title{Extract frequencies for common seasonal periods}
 \usage{
 common_periods(x)
@@ -38,11 +39,16 @@ get_frequencies(period, ...)
 \method{get_frequencies}{Period}(period, data, ...)
 
 \method{get_frequencies}{`mixtime::mixtime`}(period, data, ...)
+
+\method{get_frequencies}{`mixtime::mt_unit`}(period, data, ...)
 }
 \arguments{
 \item{x}{An object containing temporal data (such as a \code{tsibble}, \code{interval}, \code{datetime} and others.)}
 
-\item{period}{Specification of the time-series period}
+\item{period}{Specification of the time-series period: a number of
+observations, text such as \code{"1 year"}, a mixtime duration such as
+\code{mixtime::years(1L)}, or a mixtime time unit such as
+\code{mixtime::cal_gregorian$year(1L)}}
 
 \item{...}{Other arguments to be passed on to methods}
 
