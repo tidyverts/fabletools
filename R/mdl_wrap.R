@@ -32,7 +32,13 @@ mdl_wrap_col <- function(x, .class, ...) {
 # Apply `.f` to each model of a model column or model data frame, keeping the
 # classes and attributes of the column (and of each of its columns).
 map_models <- function(x, .f, ...) {
-  out <- if (is_mdl_df(x)) lapply(unclass(x), map_models, .f, ...) else lapply(vec_data(x), .f, ...)
+  if (is_mdl_df(x)) {
+    out <- unclass(x)
+    parts <- model_parts(x)
+    out[parts] <- lapply(out[parts], map_models, .f, ...)
+  } else {
+    out <- lapply(vec_data(x), .f, ...)
+  }
   attributes(out) <- attributes(x)
   out
 }
@@ -40,7 +46,7 @@ map_models <- function(x, .f, ...) {
 # The models of a model column or model data frame (listed by column), or a
 # list of models.
 model_list <- function(x) {
-  if (is_mdl_df(x)) return(unlist(lapply(unname(unclass(x)), model_list), recursive = FALSE) %||% list())
+  if (is_mdl_df(x)) return(unlist(lapply(unname(unclass(x)[model_parts(x)]), model_list), recursive = FALSE) %||% list())
   if (inherits(x, "mdl_lst")) return(vec_data(x))
   x
 }

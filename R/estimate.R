@@ -20,6 +20,9 @@ estimate.tbl_ts <- function(.data, .model, ...){
   if(!inherits(.model, "mdl_spec")){
     abort("Model definition incorrectly created. Check that specified model(s) are model definitions.")
   }
+  # Composite models (such as decomposition models) are estimated as a model
+  # data frame of their models, with one row.
+  if(is_composite_spec(.model)) return(.model$composite(.data))
   .model$stage <- "estimate"
   # Clear any leftover lag() memory and trend() origin from a prior estimate()
   # reusing `.model`.

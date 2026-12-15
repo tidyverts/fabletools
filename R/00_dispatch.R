@@ -170,7 +170,7 @@ dispatch_mbl_df_empty <- function(x, ..., .new_data = NULL) {
 # Replace the models of a model column with `ptype`. Subclasses of `mdl_lst`
 # (such as reconciliation) are dropped as they apply to the models it replaces.
 placeholder_model_col <- function(x, ptype) {
-  if (is_mdl_df(x)) {
+  if (is_mdl_df(x) && !is_composite(x)) {
     return(new_mdl_df(lapply(as.list(x), placeholder_model_col, ptype)))
   }
   new_mdl_lst(rep(list(ptype), vec_size(x)))

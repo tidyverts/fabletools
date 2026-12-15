@@ -159,7 +159,10 @@ Check that specified model(s) are model definitions.", nm[which(!is_mdl)[1]]))
     })
   }
   
-  fits <- map(fits, new_mdl_lst)
+  # Composite models of each series are combined into a model data frame
+  fits <- map2(fits, models, function(x, spec) {
+    if(is_composite_spec(spec)) bind_composite_rows(x) else new_mdl_lst(x)
+  })
   fits <- map2(fits, col_modifiers, function(x, f) if(is.null(f)) x else f(x))
   
   .data %>% 

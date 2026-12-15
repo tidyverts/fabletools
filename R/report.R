@@ -18,7 +18,7 @@ report.mbl_df <- function(object, ...){
     return(glance(object))
   }
   else{
-    report(mdls[[1]][[1]], ...)
+    report(col_row_model(mdls[[1]], 1L), ...)
   }
   invisible(object)
 }

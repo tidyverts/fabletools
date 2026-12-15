@@ -22,7 +22,7 @@
 #' @export
 interpolate.mbl_df <- function(object, new_data, ...){
   mdls <- mable_vars(object)
-  if(length(mdls) > 1 || is_mdl_df(object[[mdls]])){
+  if(length(mdls) > 1 || (is_mdl_df(object[[mdls]]) && !is_composite(object[[mdls]]))){
 abort("Interpolation can only be done using one model. 
 Please use select() to choose the model to interpolate with.")
   }

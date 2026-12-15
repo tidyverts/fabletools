@@ -113,7 +113,9 @@ mable_ptype <- function(x){
 
 first_model <- function(x){
   for(col in x) {
-    mdl <- if(is.data.frame(col)) first_model(col) else detect_model(col)
+    mdl <- if(is_composite(col)) {
+      if(vec_size(col) > 0) composite_row(col, 1L)
+    } else if(is.data.frame(col)) first_model(col) else detect_model(col)
     if(!is.null(mdl)) return(mdl)
   }
   NULL
@@ -206,7 +208,7 @@ pivot_longer.mbl_df <- function (data, cols, ..., names_to = "name") {
 unpack_mdl_df_cols <- function(x, cols, call = caller_env()){
   unpacked <- map(set_names(names(x)), function(nm) {
     col <- x[[nm]]
-    if (nm %in% cols && is_mdl_df(col)) unpack_model_results(list2(!!nm := col)) else list2(!!nm := col)
+    if (nm %in% cols && is_mdl_df(col) && !is_composite(col)) unpack_model_results(list2(!!nm := col)) else list2(!!nm := col)
   })
   out <- unlist(unname(unpacked), recursive = FALSE)
   check_model_labels(names(out), names(x), call = call)

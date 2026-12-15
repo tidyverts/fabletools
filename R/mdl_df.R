@@ -233,9 +233,10 @@ vec_cast_mdl_df_modified <- function(x, to, ...){
   restore_mdl_df_modifier(vec_cast.mdl_df.mdl_df(x, to, ...), to)
 }
 
+# Keep the classes and attributes of a modified (or composite) model data frame
 restore_mdl_df_modifier <- function(x, from){
-  class(x) <- class(from)
-  attr(x, "block_size") <- attr(from, "block_size")
+  attrs <- attributes(from)
+  for (nm in setdiff(names(attrs), c("names", "row.names"))) attr(x, nm) <- attrs[[nm]]
   x
 }
 
@@ -291,7 +292,9 @@ check_mdl_df <- function(model, fn, call = caller_env()) {
 # Apply a modifier to each model column of a model data frame
 modify_mdl_df <- function(model, .f, ..., call = caller_env()) {
   check_mdl_df(model, as_string(substitute(.f)), call = call)
-  out <- lapply(unclass(model), .f, ...)
+  out <- unclass(model)
+  parts <- model_parts(model)
+  out[parts] <- lapply(out[parts], .f, ...)
   attributes(out) <- attributes(model)
   out
 }
@@ -307,7 +310,8 @@ mable_model_cols <- function(x){
 unpack_model_results <- function(x, call = caller_env()){
   unpack <- function(x) {
     out <- map2(x, names(x), function(col, nm) {
-      if(!is.data.frame(col)) return(set_names(list(col), nm))
+      # Composites (such as decomposition models) are a single model
+      if(!is.data.frame(col) || is_composite(col)) return(set_names(list(col), nm))
       res <- unpack(unclass(col))
       set_names(res, paste0(nm, "$", names(res)))
     })
