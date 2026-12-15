@@ -20,6 +20,20 @@ test_that("decomposition models are model data frames of their models", {
   expect_equal(unique(augment(fit)$.model), c("dcmp", "named"))
   expect_equal(unique(generate(fit, h = 2)$.model), c("dcmp", "named"))
 
+  # tidy() gives the estimates of each model, and glance() the combined model
+  td <- tidy(fit)
+  expect_equal(unique(td$.model), "dcmp$season_adjust")
+  expect_equal(
+    td$estimate[td$.model == "dcmp$season_adjust"],
+    tidy(fit$dcmp$season_adjust[[1]])$estimate
+  )
+  gl <- glance(fit)
+  expect_equal(gl$.model, c("dcmp", "named"))
+  expect_equal(
+    gl$sigma2[1],
+    stats::var(residuals(select(fit, dcmp))$.resid, na.rm = TRUE)
+  )
+
   # The components are those of its decomposition
   cmp <- components(select(fit, dcmp))
   expect_equal(unique(cmp$.model), "dcmp")

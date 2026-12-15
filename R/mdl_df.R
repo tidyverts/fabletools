@@ -244,7 +244,9 @@ cbind.mdl_lst <- function(..., deparse.level = 1){
     }
     cols <- c(cols, set_names(list(x), nms[i]))
   }
-  new_mdl_df(cols)
+  # Models of the regressors of other models forecast them (see
+  # `new_mdl_df_graph()`).
+  new_mdl_df_graph(cols)
 }
 
 #' @rdname model_data_frame
@@ -267,7 +269,8 @@ vec_ptype2.mdl_df.mdl_df <- function(x, y, ...){
   if(!setequal(names(x), names(y))) {
     abort("Can't combine model data frames with different model columns.")
   }
-  new_mdl_df(vctrs::tib_ptype2(x, y, ...))
+  check_same_depends(x, y)
+  restore_depends(new_mdl_df(vctrs::tib_ptype2(x, y, ...)), x)
 }
 
 #' @export
@@ -276,7 +279,21 @@ vec_cast.mdl_df.mdl_df <- function(x, to, ...){
   if(!setequal(names(x), names(to))) {
     abort("Can't convert between model data frames with different model columns.")
   }
-  new_mdl_df(vctrs::tib_cast(x, to, ...))
+  check_same_depends(x, to)
+  restore_depends(new_mdl_df(vctrs::tib_cast(x, to, ...)), to)
+}
+
+# Model data frames can only be combined with those whose models depend on each
+# other in the same way.
+check_same_depends <- function(x, y) {
+  if(!identical(x%@%"depends", y%@%"depends")) {
+    abort("Can't combine model data frames whose models depend on each other differently.")
+  }
+}
+
+restore_depends <- function(x, from) {
+  attr(x, "depends") <- from%@%"depends"
+  x
 }
 
 # Model data frames modified jointly (by the bootstrap modifiers) can only be
@@ -331,8 +348,8 @@ mable_vars.mdl_df <- function(x){
 response_vars.mdl_df <- function(x){
   if(is_legacy_mable(x)) return(response_vars(upgrade_mable(x)))
   if(is_mable(x)) return(NextMethod())
-  # Unlike a mable, a model data frame's models needn't share a response.
-  unique(unlist(map(unclass(x), model_col_response), use.names = FALSE))
+  # The response of its outputs (the models no other model uses)
+  unique(unlist(map(unclass(x)[mdl_df_outputs(x)], model_col_response), use.names = FALSE))
 }
 
 #' @export

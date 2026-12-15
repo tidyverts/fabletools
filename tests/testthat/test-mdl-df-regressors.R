@@ -14,7 +14,7 @@ test_that("model data frame specifications are estimated into model data frames"
   spec <- cbind(fable::TSLM(value ~ x), fable::ARIMA(x ~ pdq(1, 1, 0) + PDQ(0, 0, 0)))
   expect_s3_class(spec, "mdl_spec")
   fit <- model(reg_data_tr, sys = spec)
-  expect_s3_class(fit$sys, c("mdl_df_conditional", "mdl_df_composite", "mdl_df"))
+  expect_s3_class(fit$sys, c("mdl_df_composite", "mdl_df"))
   # Models are named by their response
   expect_named(fit$sys, c("value", "x"))
   expect_equal(fit$sys %@% "depends", list(value = c(x = "x"), x = set_names(character(), character())))
@@ -104,6 +104,29 @@ test_that("regressors are forecast from their models", {
   expect_equal(NROW(gen), 18)
 })
 
+test_that("model columns combined with cbind() forecast regressors", {
+  skip_if_not_installed("fable")
+
+  fit <- model(
+    reg_data_tr,
+    lm = fable::TSLM(value ~ x), naive = fable::NAIVE(value),
+    sys = cbind(fable::TSLM(value ~ x), fable::RW(x))
+  )
+  # The models of regressors in a mable are those of a model data frame
+  fit <- mutate(fit, sys2 = cbind(lm, sys$x))
+  expect_s3_class(fit$sys2, "mdl_df_composite")
+  expect_named(fit$sys2, c("lm", "x"))
+  expect_equal(fit$sys2 %@% "depends", list(lm = c(x = "x"), x = set_names(character(), character())))
+  fc <- suppressWarnings(forecast(select(fit, sys, sys2), h = 3))
+  expect_equal(fc$.mean[fc$.model == "sys2"], fc$.mean[fc$.model == "sys"])
+
+  # Models of other variables must be used by another model
+  expect_error(
+    mutate(fit, bad = cbind(naive, sys$x)),
+    "must model the same response"
+  )
+})
+
 test_that("regressors given in new_data are used instead of their models", {
   skip_if_not_installed("fable")
 
@@ -132,7 +155,7 @@ test_that("regressors of regressors are forecast in order", {
   spec <- cbind(fable::TSLM(value ~ x), fable::TSLM(x ~ z), fable::RW(z))
   fit <- model(reg_data_tr, sys = spec)
   expect_named(fit$sys, c("value", "x", "z"))
-  expect_equal(conditional_outputs(fit$sys), "value")
+  expect_equal(mdl_df_outputs(fit$sys), "value")
   fc <- suppressWarnings(forecast(fit, h = 3))
 
   z <- mean(forecast(fit$sys$z[[1]], h = 3))
@@ -193,15 +216,15 @@ test_that("alternative models can share the models of their regressors", {
     reg_data_tr,
     sys = cbind(lm = fable::TSLM(value ~ x), arima = fable::ARIMA(value ~ x + pdq(0, 0, 1) + PDQ(0, 0, 0)), fable::RW(x))
   )
-  expect_s3_class(fit$sys, "mdl_df_conditional")
   expect_false(is_composite(fit$sys))
   expect_equal(response_vars(fit), "value")
-  expect_equal(conditional_outputs(fit$sys), c("lm", "arima"))
+  expect_equal(mdl_df_outputs(fit$sys), c("lm", "arima"))
 
   fc <- suppressWarnings(forecast(fit, h = 3))
   expect_equal(unique(fc$.model), c("sys$lm", "sys$arima"))
   expect_equal(unique(accuracy(fit)$.model), c("sys$lm", "sys$arima"))
-  expect_equal(unique(glance(fit)$.model), c("sys$lm", "sys$arima", "sys$x"))
+  expect_equal(unique(tidy(fit)$.model), c("sys$lm", "sys$arima"))
+  expect_equal(glance(fit)$.model, c("sys$lm", "sys$arima"))
 
   # Their ensemble combines the outputs, each with the model of its regressors
   ens <- mutate(fit, ens = combination_ensemble(sys))
@@ -215,7 +238,7 @@ test_that("alternative models can share the models of their regressors", {
 
   # Joint bootstrapping draws the same time points for every model
   boot <- mutate(fit, sys = bootstrap_iid(sys, times = 20))
-  expect_s3_class(boot$sys, c("mdl_df_bootstrap_iid", "mdl_df_conditional"))
+  expect_s3_class(boot$sys, "mdl_df_bootstrap_iid")
   expect_warning(fc_boot <- forecast(boot, h = 3), "residuals for different time points")
   expect_equal(unique(fc_boot$.model), c("sys$lm", "sys$arima"))
 
@@ -247,7 +270,7 @@ test_that("models with forecast regressors are part of other composites", {
     ets = fable::ETS(value)
   )
   expect_named(fit$dcmp, c("dcmp", "season_adjust", "season_year"))
-  expect_s3_class(fit$dcmp$season_adjust, "mdl_df_conditional")
+  expect_s3_class(fit$dcmp$season_adjust, "mdl_df_composite")
   expect_named(fit$cmbn, c("tslm", "ets"))
 
   expect_warning(fc <- forecast(fit, h = 3), class = "fabletools_warning_regressor_means")
@@ -268,7 +291,7 @@ test_that("models with forecast regressors are refit and cross-validated", {
 
   fit <- model(reg_data_tr, sys = cbind(fable::TSLM(value ~ x), fable::RW(x)))
   refitted <- refit(fit, reg_data)
-  expect_s3_class(refitted$sys, "mdl_df_conditional")
+  expect_s3_class(refitted$sys, "mdl_df_composite")
   expect_equal(refitted$sys %@% "depends", fit$sys %@% "depends")
   expect_equal(NROW(refitted$sys$x[[1]]$data), NROW(reg_data))
 
@@ -298,7 +321,7 @@ test_that("models with forecast regressors with failed estimation", {
     fit <- model(data, sys = cbind(fable::TSLM(value ~ x), fable::ARIMA(x))),
     "error encountered"
   )
-  expect_s3_class(fit$sys, "mdl_df_conditional")
+  expect_s3_class(fit$sys, "mdl_df_composite")
   expect_true(is_null_model(fit$sys$x[[2]]))
   fc <- suppressWarnings(forecast(fit, h = 2))
   expect_true(all(is.na(fc$.mean[fc$key == "b"])))

@@ -133,8 +133,13 @@ tidy.mbl_df <- mbl_df_method(tidy, ".tidied")
 coef.mbl_df <- function(object, ...){
   tidy(object, ...)
 }
+# The coefficients of a model data frame are those of each of its models,
+# including the models of composites (such as the components of a
+# decomposition model), labelled `<name>$<model>`.
 #' @export
-coef.mdl_df <- mdl_df_method(coef)
+coef.mdl_df <- function(object, ...){
+  dispatch_mdl_df(object, ..., .f = coef, .cols = unclass(object)[model_parts(object)])
+}
 #' @rdname tidy
 #' @importFrom stats coef
 #' @export
@@ -148,7 +153,9 @@ coef.mdl_ts <- function(object, ...){
 }
 
 #' @export
-tidy.mdl_df <- mdl_df_method(tidy)
+tidy.mdl_df <- function(x, ...){
+  dispatch_mdl_df(x, ..., .f = tidy, .cols = unclass(x)[model_parts(x)])
+}
 #' @rdname tidy
 #' @export
 tidy.mdl_lst <- mdl_lst_method(tidy)

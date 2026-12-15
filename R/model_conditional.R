@@ -1,4 +1,4 @@
-# Model data frame specifications and conditional models
+# Model data frames whose models forecast the regressors of other models
 #
 # `cbind()` on model specifications gives a model data frame specification,
 # which is estimated into a model data frame with a column for each of its
@@ -8,23 +8,23 @@
 # joint model of the variables into a conditional model of the response given
 # its regressors, and marginal models of the regressors: p(y, x) = p(y | x) p(x).
 #
-# These dependencies are found from the variables each model uses and models
-# (see `model_depends()`), and are stored in the `depends` attribute: a list with
-# an element for each model column, naming the column supplying each variable
-# it uses. The outputs of the model data frame are the models that no other
-# model uses, which give its response and results:
+# This applies to every model data frame, whether estimated from a
+# specification or combined from the model columns of a mable with `cbind()`.
+# The dependencies are found from the variables each model uses and models (see
+# `model_depends()`), and are stored in the `depends` attribute: a list with an
+# element for each model column, naming the column supplying each variable it
+# uses. The outputs of the model data frame are the models that no other model
+# uses, which give its response and results:
 #
-# * With one output, it is a composite (`mdl_df_conditional`,
-#   `mdl_df_composite`), whose results are those of its output, forecast with
-#   its regressors forecast by their models.
-# * With several outputs (alternative models of the response, which can share
-#   the models of their regressors), it is a `mdl_df_conditional` whose results
-#   are those of each output (labelled `<name>$<output>`). Each output's results
-#   are computed from the composite of the output and the models it uses (see
-#   `result_cols()`).
+# * With dependencies and one output, it is a composite (`mdl_df_composite`),
+#   whose results are those of its output, forecast with its regressors forecast
+#   by their models.
+# * Otherwise its results are those of each output (labelled
+#   `<name>$<output>`). An output using other models gives the results of the
+#   composite of the output and the models it uses (see `result_cols()`).
 #
-# A model data frame specification without any dependencies is estimated into
-# a plain model data frame, as with `cbind()` on the model columns of a mable.
+# A model data frame without any dependencies (such as alternative models of
+# the response) has no `depends` attribute, and every model is an output.
 
 #' @rdname model_data_frame
 #' @export
@@ -83,9 +83,13 @@ new_mdl_df_spec <- function(models, default_names) {
     mdl_df_spec = TRUE
   )
   new_model_definition(
-    mdl_df_model, !!quo_set_expr(output$formula, model_lhs(output)),
+    mdl_df_model, !!new_quosure(model_lhs(output), formula_env(output$formula)),
     models = set_names(models, names2(models)), default_names = unname(default_names)
   )
+}
+
+formula_env <- function(f) {
+  if(is_quosure(f)) quo_get_env(f) else environment(f) %||% empty_env()
 }
 
 # The position of the first model specification whose response variables aren't
@@ -105,44 +109,61 @@ spec_output <- function(models) {
 estimate_mdl_df_spec <- function(.data, .model) {
   fits <- map(.model$extra$models, function(x) check_single_model(estimate(.data, x)))
   fits <- name_parts(fits, defaults = .model$extra$default_names)
-  depends <- model_depends(fits)
-  cols <- map(fits, as_model_col)
-  check_output_responses(cols, depends)
-  if(all(lengths(depends) == 0L)) return(new_mdl_df(cols))
-  new_conditional(cols, depends, spec = .model)
+  new_mdl_df_graph(map(fits, as_model_col), spec = .model)
 }
 
-new_conditional <- function(cols, depends, spec = NULL) {
-  composite <- if(length(graph_outputs(depends)) == 1L) "mdl_df_composite"
-  mdl_wrap_col(
-    new_mdl_df(cols), c("mdl_df_conditional", composite),
-    depends = depends, spec = spec
-  )
+# A model data frame of model columns `cols`, with the dependencies between its
+# models (see `model_depends()`) in its `depends` attribute. A model data frame
+# with dependencies and a single output is a composite, whose results are those
+# of its output (see `composite_row.mdl_df_composite()`). Its specification
+# (`spec`) is that of the model data frame it was estimated from, if any.
+new_mdl_df_graph <- function(cols, spec = NULL, call = caller_env()) {
+  depends <- model_depends(cols, call = call)
+  check_output_responses(cols, depends, call = call)
+  x <- new_mdl_df(cols)
+  if(all(lengths(depends) == 0L)) return(x)
+  attr(x, "depends") <- depends
+  outputs <- graph_outputs(depends)
+  if(length(outputs) > 1L) return(x)
+  new_graph_composite(x, spec)
 }
 
-# The variables of the data that a model (or a model data frame with one row)
+new_graph_composite <- function(x, spec = NULL) {
+  # The combined model is of the output's response, without any variables
+  # supplied by other models.
+  output <- detect_model(model_list(x[[graph_outputs(x%@%"depends")]]))
+  if(is.null(spec) && !is.null(output)) {
+    spec <- new_mdl_df_spec(list(output$model), default_model_name(output))
+  }
+  mdl_wrap_col(x, "mdl_df_composite", spec = spec)
+}
+
+# The variables of the data that a model (or the models of a model column)
 # uses, other than its response: the variables of its formula's right hand side
 # (such as regressors) and the time-varying parameters of its transformation.
-# Specials such as `trend()` don't use any variables of the data.
+# Specials such as `trend()` don't use any variables of the data. The variables
+# used by the models of a model data frame are those that its models don't model.
 model_inputs <- function(x) {
   if(is_mdl_df(x)) {
-    models <- lapply(unclass(x), function(col) if(is_mdl_df(col)) col else vec_data(col)[[1L]])
+    cols <- unclass(x)
     return(setdiff(
-      unlist(lapply(models, model_inputs)),
-      unlist(lapply(models, part_response))
+      unlist(lapply(cols, model_inputs)),
+      unlist(lapply(cols, model_col_response))
     ))
   }
-  if(is_null_model(x)) return(character())
+  if(inherits(x, "mdl_lst")) x <- detect_model(vec_data(x))
+  if(is.null(x) || is_null_model(x)) return(character())
   vars <- c(all.vars(model_rhs(x$model)), model_transformation_params(x))
   setdiff(unique(vars), part_response(x))
 }
 
-# The models (named) supplying the variables used by each of `models`. A model
-# supplies a variable if it is its response, so `ARIMA(log(GDP))` supplies
-# `GDP` (and a model using `log(GDP)` applies the transformation itself).
-model_depends <- function(models, call = caller_env()) {
-  resp <- map(models, part_response)
-  depends <- map2(map(models, model_inputs), resp, function(vars, own) {
+# The model columns (named) supplying the variables used by each of the model
+# columns `cols`. A model supplies a variable if it is its response, so
+# `ARIMA(log(GDP))` supplies `GDP` (and a model using `log(GDP)` applies the
+# transformation itself).
+model_depends <- function(cols, call = caller_env()) {
+  resp <- map(cols, model_col_response)
+  depends <- map2(map(cols, model_inputs), resp, function(vars, own) {
     vars <- setdiff(vars, own)
     suppliers <- map(vars, function(v) names(resp)[map_lgl(resp, function(r) v %in% r)])
     names(suppliers) <- vars
@@ -170,10 +191,10 @@ model_depends <- function(models, call = caller_env()) {
 # models of a mable do.
 check_output_responses <- function(cols, depends, call = caller_env()) {
   outputs <- graph_outputs(depends)
-  resp <- map(cols[outputs], model_col_response)
+  resp <- compact(map(cols[outputs], model_col_response))
   if(length(unique(resp)) > 1L) {
     abort(c(
-      "The models of a model data frame specification must model the same response, unless they model the regressors of another model.",
+      "The models of a model data frame must model the same response, unless they model the regressors of another model.",
       i = sprintf(
         "%s aren't used by the other models, but model %s.",
         paste0("`", outputs, "`", collapse = ", "),
@@ -184,39 +205,35 @@ check_output_responses <- function(cols, depends, call = caller_env()) {
 }
 
 # The outputs of a model data frame: the models that no other model uses.
-conditional_outputs <- function(x) {
+mdl_df_outputs <- function(x) {
   depends <- x%@%"depends"
   if(is.null(depends)) names(x) else graph_outputs(depends)
 }
 
 # The model columns giving the results of a model data frame, named by their
-# model. These are the outputs of a conditional model data frame, each a
-# composite of the output and the models supplying its variables (or the output
-# alone if it uses none). Applied to results (a data frame of results for each
-# model), these are its columns.
+# model. These are its outputs, each a composite of the output and the models
+# supplying its variables (or the output alone if it uses none). Applied to
+# results (a data frame of results for each model), these are its columns.
 result_cols <- function(x) {
-  if(!inherits(x, "mdl_df_conditional")) return(unclass(x))
-  outputs <- conditional_outputs(x)
-  set_names(lapply(outputs, conditional_view, x = x), outputs)
+  if(is.null(x%@%"depends")) return(unclass(x))
+  outputs <- mdl_df_outputs(x)
+  set_names(lapply(outputs, output_view, x = x), outputs)
 }
 
-conditional_view <- function(x, output) {
+output_view <- function(x, output) {
   depends <- x%@%"depends"
   nodes <- intersect(names(x), graph_reach(depends, output))
   if(length(nodes) == 1L) return(x[[output]])
-  new_conditional(unclass(x)[nodes], graph_subset(depends, nodes), spec = x%@%"spec")
+  view <- new_mdl_df(unclass(x)[nodes])
+  attr(view, "depends") <- graph_subset(depends, nodes)
+  new_graph_composite(view, x%@%"spec")
 }
 
 #' @export
-response_vars.mdl_df_conditional <- function(x) {
-  unique(unlist(map(unclass(x)[conditional_outputs(x)], model_col_response), use.names = FALSE))
-}
-
-#' @export
-composite_row.mdl_df_conditional <- function(x, i) {
+composite_row.mdl_df_composite <- function(x, i) {
   parts <- composite_row_parts(x, i)
   if(!is.null(null <- first_null_model(parts))) return(null)
-  output <- conditional_outputs(x)
+  output <- mdl_df_outputs(x)
   fit <- structure(
     list(models = parts, depends = x%@%"depends", output = output),
     class = "model_conditional"
@@ -224,28 +241,6 @@ composite_row.mdl_df_conditional <- function(x, i) {
   new_composite_model(fit, parts[[output]], response(parts[[output]])[[".response"]],
                       spec = x%@%"spec")
 }
-
-# Generics describing the models (rather than the response) give the results
-# of each model, labelled `<name>$<model>`.
-conditional_parts_method <- function(generic, env = caller_env()) {
-  generic <- ensym(generic)
-  new_function(
-    exprs(x = , ... = ),
-    expr(dispatch_mdl_df(x, ..., .f = !!generic, .cols = unclass(x))),
-    env = env
-  )
-}
-
-#' @export
-tidy.mdl_df_conditional <- conditional_parts_method(tidy)
-#' @export
-glance.mdl_df_conditional <- conditional_parts_method(glance)
-#' @export
-coef.mdl_df_conditional <- conditional_parts_method(coef)
-
-#' @rawNamespace S3method(vec_ptype2, mdl_df_conditional.mdl_df_conditional, vec_ptype2_composite)
-#' @rawNamespace S3method(vec_cast, mdl_df_conditional.mdl_df_conditional, vec_cast_composite)
-NULL
 
 # ---- Conditional models ----
 # The models of each row of a conditional composite are combined into a

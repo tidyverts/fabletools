@@ -86,7 +86,7 @@ check_single_model <- function(x, call = caller_env()) {
       "A model data frame with several outputs can't be part of another model.",
       i = sprintf(
         "Its outputs %s are each a model of the response.",
-        paste0("`", conditional_outputs(x), "`", collapse = ", ")
+        paste0("`", mdl_df_outputs(x), "`", collapse = ", ")
       )
     ), call = call)
   }
@@ -146,8 +146,8 @@ rbind_composite <- function(rows, call = caller_env()) {
 default_model_name <- function(x) {
   if (inherits(x, "mdl_df_decomposition")) return("dcmp")
   if (inherits(x, "mdl_df_combination")) return("cmbn")
-  if (inherits(x, "mdl_df_conditional")) {
-    return(default_model_name(x[[conditional_outputs(x)[[1L]]]]))
+  if (is_mdl_df(x) && !is.null(x %@% "depends")) {
+    return(default_model_name(x[[mdl_df_outputs(x)[[1L]]]]))
   }
   if (inherits(x, "mdl_lst")) {
     for (m in vec_data(x)) if (!is_null_model(m)) return(default_model_name(m))
@@ -247,10 +247,6 @@ augment.mdl_df_composite <- composite_method(augment)
 #' @export
 glance.mdl_df_composite <- composite_method(glance)
 #' @export
-tidy.mdl_df_composite <- composite_method(tidy)
-#' @export
-coef.mdl_df_composite <- composite_method(coef)
-#' @export
 components.mdl_df_composite <- composite_method(components)
 #' @export
 hypothesize.mdl_df_composite <- composite_method(hypothesize)
@@ -294,6 +290,8 @@ check_composite_compatible <- function(x, y, ...) {
   }
 }
 
+#' @rawNamespace S3method(vec_ptype2, mdl_df_composite.mdl_df_composite, vec_ptype2_composite)
+#' @rawNamespace S3method(vec_cast, mdl_df_composite.mdl_df_composite, vec_cast_composite)
 #' @rawNamespace S3method(vec_ptype2, mdl_df_combination.mdl_df_combination, vec_ptype2_composite)
 #' @rawNamespace S3method(vec_ptype2, mdl_df_decomposition.mdl_df_decomposition, vec_ptype2_composite)
 #' @rawNamespace S3method(vec_cast, mdl_df_combination.mdl_df_combination, vec_cast_composite)

@@ -358,6 +358,19 @@ residual_values <- function(object, type = "innovation", ...) {
   if(is_tsibble(r)) r[[".resid"]] else r
 }
 
+# The glance of a composite's combined model: the variance of its residuals (on
+# the scale its models are combined on). The estimates of each of its models
+# are given by `tidy()`. A decomposition model with a single component is
+# glanced by its component's model.
+glance_composite_fit <- function(x, ...) {
+  tibble(sigma2 = stats::var(residual_values(x, type = "response"), na.rm = TRUE))
+}
+
+#' @export
+glance.model_combination <- glance_composite_fit
+#' @export
+glance.model_conditional <- glance_composite_fit
+
 #' @export
 model_sum.model_combination <- function(x) {
   "COMBINATION"

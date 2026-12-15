@@ -84,7 +84,10 @@ test_that("decomposition modelling with a single component model", {
   direct <- model(data, m = fable::TSLM(y ~ x))
   expect_same_model(dcmp, direct)
   expect_equal(glance(dcmp), glance(direct))
-  expect_equal(tidy(dcmp), tidy(direct))
+  # tidy() gives the estimates of each model of the decomposition model
+  td <- tidy(dcmp)
+  expect_equal(unique(td$.model), "m$season_adjust")
+  expect_equal(td[names(td) != ".model"], tidy(direct)[names(td) != ".model"])
   
   # Interpolation with a transformed component
   gaps <- data
