@@ -208,10 +208,16 @@ dispatch_mbl_df_modify <- function(x, ..., .f, .new_data = NULL) {
   )
 }
 
-# The results are those of each model column of `.cols`, which are the model
-# columns giving the results of the model data frame (see `result_cols()`).
-dispatch_mdl_df <- function(x, ..., .f, .cols = result_cols(x)) {
+# The results of a composite (a single model, see `is_composite()`) are those of
+# its combined models. Otherwise they are those of each model column of `.cols`,
+# which are the model columns giving the results of the model data frame (see
+# `result_cols()`).
+dispatch_mdl_df <- function(x, ..., .f, .cols = NULL) {
   if (is_legacy_mable(x)) return(.f(upgrade_mable(x), ...))
+  if (is.null(.cols)) {
+    if (is_composite(x)) return(.f(composite_models(x), ...))
+    .cols <- result_cols(x)
+  }
   tibble::new_tibble(lapply(.cols, .f, ...), nrow = NROW(x))
 }
 

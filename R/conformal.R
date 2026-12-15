@@ -106,6 +106,9 @@ conformal_scp.mdl_lst <- function(model, n_quantiles = 5000, min_calibration = 2
 
 #' @export
 conformal_scp.mdl_df <- function(model, n_quantiles = 5000, min_calibration = 20, initial = 10) {
+  if (is_composite(model)) {
+    abort("`conformal_scp()` doesn't support composite models (such as decomposition or combination models) yet.")
+  }
   modify_mdl_df(model, conformal_scp, n_quantiles = n_quantiles, min_calibration = min_calibration, initial = initial)
 }
 

@@ -7,7 +7,7 @@ test_that("decomposition models are model data frames of their models", {
     dcmp = decomposition_model(feasts::STL(log(value)), fable::ETS(season_adjust)),
     named = decomposition_model(feasts::STL(value), sa = fable::NAIVE(season_adjust))
   )
-  expect_s3_class(fit$dcmp, c("mdl_df_decomposition", "mdl_df_composite", "mdl_df"))
+  expect_s3_class(fit$dcmp, c("mdl_df_decomposition", "mdl_df"))
   expect_named(fit$dcmp, c("dcmp", "season_adjust", "season_year"))
   expect_named(fit$named, c("dcmp", "sa", "season_year"))
   expect_equal(model_sum(fit$dcmp$dcmp[[1]]), "STL")
@@ -85,7 +85,7 @@ test_that("combination models are model data frames of their models", {
     named = combination_model(a = fable::SNAIVE(value), b = fable::SNAIVE(value)),
     ops = (fable::SNAIVE(value) + fable::SNAIVE(value) + fable::RW(value ~ drift()))/3
   )
-  expect_s3_class(fit$cmbn, c("mdl_df_combination", "mdl_df_composite", "mdl_df"))
+  expect_s3_class(fit$cmbn, c("mdl_df_combination", "mdl_df"))
   expect_named(fit$cmbn, c("snaive", "ets"))
   expect_named(fit$named, c("a", "b"))
   # Arithmetic flattens into a single combination

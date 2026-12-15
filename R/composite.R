@@ -1,8 +1,11 @@
 # Composite models
 #
-# A composite model (such as a decomposition or combination model) is stored as
-# a model data frame (`mdl_df`) of the models it is made from, with a subclass
-# (`mdl_df_decomposition`, `mdl_df_combination`) saying how they combine. In a
+# A composite model is a model data frame (`mdl_df`) of the models it is made
+# from, which together are a single model of the response. Decomposition and
+# combination models have a class (`mdl_df_decomposition`,
+# `mdl_df_combination`) saying how their models combine, while any other model
+# data frame is a composite when its models depend on each other with a single
+# output (see `mdl_df_outputs()`), combining into a conditional model. In a
 # mable, its model columns are shown as its parts (such as `dcmp$dcmp
 # $season_adjust $season_year`), and modifiers (such as `bootstrap_iid()`)
 # apply to its parts jointly as for any other model data frame.
@@ -10,8 +13,8 @@
 # Unlike other model data frames, results computed from a composite (such as
 # forecasts) are those of the combined model, labelled by the name of its
 # column. These are computed from the models of each row, which are combined
-# into a temporary model (`mdl_ts`) by `composite_row()`. Methods for generics
-# that don't modify the models apply the generic to these combined models.
+# into a temporary model (`mdl_ts`) by `composite_row()`. Generics that don't
+# modify the models are applied to these combined models by `dispatch_mdl_df()`.
 #
 # Attributes common to composites:
 # * `spec`: the composite's model specification, if it was estimated from one.
@@ -20,11 +23,12 @@
 #   each combined model, independently across series.
 
 new_composite <- function(x, class, ...) {
-  mdl_wrap_col(new_mdl_df(x), c(class, "mdl_df_composite"), ...)
+  mdl_wrap_col(new_mdl_df(x), class, ...)
 }
 
 is_composite <- function(x) {
-  inherits(x, "mdl_df_composite")
+  inherits(x, c("mdl_df_decomposition", "mdl_df_combination")) ||
+    (is_mdl_df(x) && !is.null(x%@%"depends") && length(mdl_df_outputs(x)) == 1L)
 }
 
 # Composite model specifications provide a `composite()` method, which
@@ -219,54 +223,6 @@ make_unique_names <- function(x) {
   out
 }
 
-# Generics that don't modify the models are applied to the combined models of
-# each row, giving the results of the composite (labelled by its column).
-composite_method <- function(generic, env = caller_env()) {
-  generic <- ensym(generic)
-  new_function(
-    exprs(object = , ... = ),
-    expr((!!generic)(composite_models(object), ...)),
-    env = env
-  )
-}
-
-#' @export
-forecast.mdl_df_composite <- composite_method(forecast)
-#' @export
-generate.mdl_df_composite <- composite_method(generate)
-#' @export
-fitted.mdl_df_composite <- composite_method(fitted)
-#' @export
-residuals.mdl_df_composite <- composite_method(residuals)
-#' @export
-response.mdl_df_composite <- composite_method(response)
-#' @export
-accuracy.mdl_df_composite <- composite_method(accuracy)
-#' @export
-augment.mdl_df_composite <- composite_method(augment)
-#' @export
-glance.mdl_df_composite <- composite_method(glance)
-#' @export
-components.mdl_df_composite <- composite_method(components)
-#' @export
-hypothesize.mdl_df_composite <- composite_method(hypothesize)
-#' @export
-interpolate.mdl_df_composite <- composite_method(interpolate)
-#' @export
-IRF.mdl_df_composite <- composite_method(IRF)
-#' @export
-outliers.mdl_df_composite <- composite_method(outliers)
-
-#' @export
-model_sum.mdl_df_composite <- function(x) {
-  map_chr(vec_data(composite_models(x)), model_sum)
-}
-
-#' @export
-conformal_scp.mdl_df_composite <- function(model, n_quantiles = 5000, min_calibration = 20, initial = 10) {
-  abort("`conformal_scp()` doesn't support composite models (such as decomposition or combination models) yet.")
-}
-
 # Composites can only be combined with composites of the same structure,
 # whose attributes are kept.
 vec_ptype2_composite <- function(x, y, ...) {
@@ -290,8 +246,6 @@ check_composite_compatible <- function(x, y, ...) {
   }
 }
 
-#' @rawNamespace S3method(vec_ptype2, mdl_df_composite.mdl_df_composite, vec_ptype2_composite)
-#' @rawNamespace S3method(vec_cast, mdl_df_composite.mdl_df_composite, vec_cast_composite)
 #' @rawNamespace S3method(vec_ptype2, mdl_df_combination.mdl_df_combination, vec_ptype2_composite)
 #' @rawNamespace S3method(vec_ptype2, mdl_df_decomposition.mdl_df_decomposition, vec_ptype2_composite)
 #' @rawNamespace S3method(vec_cast, mdl_df_combination.mdl_df_combination, vec_cast_composite)

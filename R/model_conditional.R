@@ -16,7 +16,7 @@
 # uses. The outputs of the model data frame are the models that no other model
 # uses, which give its response and results:
 #
-# * With dependencies and one output, it is a composite (`mdl_df_composite`),
+# * With dependencies and one output, it is a composite (see `is_composite()`),
 #   whose results are those of its output, forecast with its regressors forecast
 #   by their models.
 # * Otherwise its results are those of each output (labelled
@@ -114,28 +114,18 @@ estimate_mdl_df_spec <- function(.data, .model) {
 
 # A model data frame of model columns `cols`, with the dependencies between its
 # models (see `model_depends()`) in its `depends` attribute. A model data frame
-# with dependencies and a single output is a composite, whose results are those
-# of its output (see `composite_row.mdl_df_composite()`). Its specification
-# (`spec`) is that of the model data frame it was estimated from, if any.
+# with dependencies and a single output is a composite (see `is_composite()`),
+# whose results are those of its output (see `composite_row.mdl_df()`). Its
+# specification (`spec`) is that of the model data frame it was estimated from,
+# if any.
 new_mdl_df_graph <- function(cols, spec = NULL, call = caller_env()) {
   depends <- model_depends(cols, call = call)
   check_output_responses(cols, depends, call = call)
   x <- new_mdl_df(cols)
   if(all(lengths(depends) == 0L)) return(x)
   attr(x, "depends") <- depends
-  outputs <- graph_outputs(depends)
-  if(length(outputs) > 1L) return(x)
-  new_graph_composite(x, spec)
-}
-
-new_graph_composite <- function(x, spec = NULL) {
-  # The combined model is of the output's response, without any variables
-  # supplied by other models.
-  output <- detect_model(model_list(x[[graph_outputs(x%@%"depends")]]))
-  if(is.null(spec) && !is.null(output)) {
-    spec <- new_mdl_df_spec(list(output$model), default_model_name(output))
-  }
-  mdl_wrap_col(x, "mdl_df_composite", spec = spec)
+  attr(x, "spec") <- spec
+  x
 }
 
 # The variables of the data that a model (or the models of a model column)
@@ -226,11 +216,15 @@ output_view <- function(x, output) {
   if(length(nodes) == 1L) return(x[[output]])
   view <- new_mdl_df(unclass(x)[nodes])
   attr(view, "depends") <- graph_subset(depends, nodes)
-  new_graph_composite(view, x%@%"spec")
+  attr(view, "spec") <- x%@%"spec"
+  view
 }
 
+# The models of row `i` of a model data frame with a single output, combined
+# into a model of its output's response, without any variables supplied by its
+# other models.
 #' @export
-composite_row.mdl_df_composite <- function(x, i) {
+composite_row.mdl_df <- function(x, i) {
   parts <- composite_row_parts(x, i)
   if(!is.null(null <- first_null_model(parts))) return(null)
   output <- mdl_df_outputs(x)
@@ -238,8 +232,10 @@ composite_row.mdl_df_composite <- function(x, i) {
     list(models = parts, depends = x%@%"depends", output = output),
     class = "model_conditional"
   )
+  spec <- x%@%"spec" %||%
+    new_mdl_df_spec(list(parts[[output]]$model), default_model_name(parts[[output]]))
   new_composite_model(fit, parts[[output]], response(parts[[output]])[[".response"]],
-                      spec = x%@%"spec")
+                      spec = spec)
 }
 
 # ---- Conditional models ----

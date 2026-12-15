@@ -14,7 +14,8 @@ test_that("model data frame specifications are estimated into model data frames"
   spec <- cbind(fable::TSLM(value ~ x), fable::ARIMA(x ~ pdq(1, 1, 0) + PDQ(0, 0, 0)))
   expect_s3_class(spec, "mdl_spec")
   fit <- model(reg_data_tr, sys = spec)
-  expect_s3_class(fit$sys, c("mdl_df_composite", "mdl_df"))
+  expect_identical(class(fit$sys), class(new_mdl_df(list())))
+  expect_true(is_composite(fit$sys))
   # Models are named by their response
   expect_named(fit$sys, c("value", "x"))
   expect_equal(fit$sys %@% "depends", list(value = c(x = "x"), x = set_names(character(), character())))
@@ -114,7 +115,7 @@ test_that("model columns combined with cbind() forecast regressors", {
   )
   # The models of regressors in a mable are those of a model data frame
   fit <- mutate(fit, sys2 = cbind(lm, sys$x))
-  expect_s3_class(fit$sys2, "mdl_df_composite")
+  expect_true(is_composite(fit$sys2))
   expect_named(fit$sys2, c("lm", "x"))
   expect_equal(fit$sys2 %@% "depends", list(lm = c(x = "x"), x = set_names(character(), character())))
   fc <- suppressWarnings(forecast(select(fit, sys, sys2), h = 3))
@@ -270,7 +271,7 @@ test_that("models with forecast regressors are part of other composites", {
     ets = fable::ETS(value)
   )
   expect_named(fit$dcmp, c("dcmp", "season_adjust", "season_year"))
-  expect_s3_class(fit$dcmp$season_adjust, "mdl_df_composite")
+  expect_true(is_composite(fit$dcmp$season_adjust))
   expect_named(fit$cmbn, c("tslm", "ets"))
 
   expect_warning(fc <- forecast(fit, h = 3), class = "fabletools_warning_regressor_means")
@@ -291,7 +292,7 @@ test_that("models with forecast regressors are refit and cross-validated", {
 
   fit <- model(reg_data_tr, sys = cbind(fable::TSLM(value ~ x), fable::RW(x)))
   refitted <- refit(fit, reg_data)
-  expect_s3_class(refitted$sys, "mdl_df_composite")
+  expect_true(is_composite(refitted$sys))
   expect_equal(refitted$sys %@% "depends", fit$sys %@% "depends")
   expect_equal(NROW(refitted$sys$x[[1]]$data), NROW(reg_data))
 
@@ -321,7 +322,7 @@ test_that("models with forecast regressors with failed estimation", {
     fit <- model(data, sys = cbind(fable::TSLM(value ~ x), fable::ARIMA(x))),
     "error encountered"
   )
-  expect_s3_class(fit$sys, "mdl_df_composite")
+  expect_true(is_composite(fit$sys))
   expect_true(is_null_model(fit$sys$x[[2]]))
   fc <- suppressWarnings(forecast(fit, h = 2))
   expect_true(all(is.na(fc$.mean[fc$key == "b"])))

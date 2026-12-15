@@ -304,6 +304,7 @@ check_same_depends <- function(x, y) {
 
 restore_depends <- function(x, from) {
   attr(x, "depends") <- from%@%"depends"
+  attr(x, "spec") <- from%@%"spec"
   x
 }
 
@@ -367,6 +368,7 @@ response_vars.mdl_df <- function(x){
 model_sum.mdl_df <- function(x){
   if(is_legacy_mable(x)) return(model_sum(upgrade_mable(x)))
   if(is_mable(x)) return(NextMethod())
+  if(is_composite(x)) return(map_chr(vec_data(composite_models(x)), model_sum))
   # One summary per row, combining the summaries of each model in the model data frame.
   row_sum <- map(unclass(x), function(col) {
     if(is_mdl_df(col)) paste0("<", model_sum(col), ">") else map_chr(col, model_sum)
