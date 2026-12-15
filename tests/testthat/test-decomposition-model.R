@@ -257,5 +257,5 @@ test_that("combining decomposition models", {
     e = fable::SNAIVE(value)
   )
   fc <- forecast(dplyr::mutate(fit, avg = (e + d)/2), h = 3)
-  expect_true(all(dist_types(fc$value[fc$.model == "avg"]) == "dist_sample"))
+  expect_true(all(stats::family(fc$value[fc$.model == "avg"]) == "sample"))
 })
