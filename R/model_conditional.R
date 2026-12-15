@@ -11,9 +11,10 @@
 # This applies to every model data frame, whether estimated from a
 # specification or combined from the model columns of a mable with `cbind()`.
 # The dependencies are found from the variables each model uses and models (see
-# `model_depends()`), and are stored in the `depends` attribute: a list with an
-# element for each model column, naming the column supplying each variable it
-# uses. The outputs of the model data frame are the models that no other model
+# `mdl_df_depends()`): a list with an element for each model column, naming the
+# column supplying each variable it uses. They are found from the model columns
+# whenever they're needed, rather than stored, so that they follow the columns
+# (when renamed or subset). The outputs of the model data frame are the models that no other model
 # uses, which give its response and results:
 #
 # * With dependencies and one output, it is a composite (see `is_composite()`),
@@ -23,8 +24,8 @@
 #   `<name>$<output>`). An output using other models gives the results of the
 #   composite of the output and the models it uses (see `result_cols()`).
 #
-# A model data frame without any dependencies (such as alternative models of
-# the response) has no `depends` attribute, and every model is an output.
+# In a model data frame without any dependencies (such as alternative models of
+# the response), every model is an output.
 
 #' @rdname model_data_frame
 #' @export
@@ -112,19 +113,16 @@ estimate_mdl_df_spec <- function(.data, .model) {
   new_mdl_df_graph(map(fits, as_model_col), spec = .model)
 }
 
-# A model data frame of model columns `cols`, with the dependencies between its
-# models (see `model_depends()`) in its `depends` attribute. A model data frame
-# with dependencies and a single output is a composite (see `is_composite()`),
-# whose results are those of its output (see `composite_row.mdl_df()`). Its
-# specification (`spec`) is that of the model data frame it was estimated from,
-# if any.
+# A model data frame of model columns `cols`, checking the dependencies between
+# its models (see `model_depends()`). A model data frame with dependencies and a
+# single output is a composite (see `is_composite()`), whose results are those
+# of its output (see `composite_row.mdl_df()`). Its specification (`spec`) is
+# that of the model data frame it was estimated from, if any.
 new_mdl_df_graph <- function(cols, spec = NULL, call = caller_env()) {
   depends <- model_depends(cols, call = call)
   check_output_responses(cols, depends, call = call)
   x <- new_mdl_df(cols)
-  if(all(lengths(depends) == 0L)) return(x)
-  attr(x, "depends") <- depends
-  attr(x, "spec") <- spec
+  if(has_depends(depends)) attr(x, "spec") <- spec
   x
 }
 
@@ -194,10 +192,19 @@ check_output_responses <- function(cols, depends, call = caller_env()) {
   }
 }
 
+# The dependencies between the models of a model data frame (see
+# `model_depends()`), found from its model columns.
+mdl_df_depends <- function(x, call = caller_env()) {
+  model_depends(unclass(x), call = call)
+}
+
+has_depends <- function(depends) {
+  any(lengths(depends) > 0L)
+}
+
 # The outputs of a model data frame: the models that no other model uses.
 mdl_df_outputs <- function(x) {
-  depends <- x%@%"depends"
-  if(is.null(depends)) names(x) else graph_outputs(depends)
+  graph_outputs(mdl_df_depends(x))
 }
 
 # The model columns giving the results of a model data frame, named by their
@@ -205,17 +212,17 @@ mdl_df_outputs <- function(x) {
 # supplying its variables (or the output alone if it uses none). Applied to
 # results (a data frame of results for each model), these are its columns.
 result_cols <- function(x) {
-  if(is.null(x%@%"depends")) return(unclass(x))
-  outputs <- mdl_df_outputs(x)
-  set_names(lapply(outputs, output_view, x = x), outputs)
+  if(!is_mdl_df(x)) return(unclass(x))
+  depends <- mdl_df_depends(x)
+  if(!has_depends(depends)) return(unclass(x))
+  outputs <- graph_outputs(depends)
+  set_names(lapply(outputs, output_view, x = x, depends = depends), outputs)
 }
 
-output_view <- function(x, output) {
-  depends <- x%@%"depends"
+output_view <- function(x, output, depends) {
   nodes <- intersect(names(x), graph_reach(depends, output))
   if(length(nodes) == 1L) return(x[[output]])
   view <- new_mdl_df(unclass(x)[nodes])
-  attr(view, "depends") <- graph_subset(depends, nodes)
   attr(view, "spec") <- x%@%"spec"
   view
 }
@@ -227,9 +234,10 @@ output_view <- function(x, output) {
 composite_row.mdl_df <- function(x, i) {
   parts <- composite_row_parts(x, i)
   if(!is.null(null <- first_null_model(parts))) return(null)
-  output <- mdl_df_outputs(x)
+  depends <- mdl_df_depends(x)
+  output <- graph_outputs(depends)
   fit <- structure(
-    list(models = parts, depends = x%@%"depends", output = output),
+    list(models = parts, depends = depends, output = output),
     class = "model_conditional"
   )
   spec <- x%@%"spec" %||%

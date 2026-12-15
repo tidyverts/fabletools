@@ -27,8 +27,10 @@ new_composite <- function(x, class, ...) {
 }
 
 is_composite <- function(x) {
-  inherits(x, c("mdl_df_decomposition", "mdl_df_combination")) ||
-    (is_mdl_df(x) && !is.null(x%@%"depends") && length(mdl_df_outputs(x)) == 1L)
+  if (inherits(x, c("mdl_df_decomposition", "mdl_df_combination"))) return(TRUE)
+  if (!is_mdl_df(x)) return(FALSE)
+  depends <- mdl_df_depends(x)
+  has_depends(depends) && length(graph_outputs(depends)) == 1L
 }
 
 # Composite model specifications provide a `composite()` method, which
@@ -150,7 +152,7 @@ rbind_composite <- function(rows, call = caller_env()) {
 default_model_name <- function(x) {
   if (inherits(x, "mdl_df_decomposition")) return("dcmp")
   if (inherits(x, "mdl_df_combination")) return("cmbn")
-  if (is_mdl_df(x) && !is.null(x %@% "depends")) {
+  if (is_mdl_df(x) && has_depends(mdl_df_depends(x))) {
     return(default_model_name(x[[mdl_df_outputs(x)[[1L]]]]))
   }
   if (inherits(x, "mdl_lst")) {
@@ -237,8 +239,7 @@ vec_cast_composite <- function(x, to, ...) {
 
 check_composite_compatible <- function(x, y, ...) {
   same <- identical(class(x), class(y)) && identical(names(x), names(y)) &&
-    identical(x %@% "weights", y %@% "weights") &&
-    identical(x %@% "depends", y %@% "depends")
+    identical(x %@% "weights", y %@% "weights")
   if (!same) {
     vctrs::stop_incompatible_type(
       x, y, ..., details = "Composite models can only be combined with composites of the same models."

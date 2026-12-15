@@ -280,8 +280,7 @@ vec_ptype2.mdl_df.mdl_df <- function(x, y, ...){
   if(!setequal(names(x), names(y))) {
     abort("Can't combine model data frames with different model columns.")
   }
-  check_same_depends(x, y)
-  restore_depends(new_mdl_df(vctrs::tib_ptype2(x, y, ...)), x)
+  restore_spec(new_mdl_df(vctrs::tib_ptype2(x, y, ...)), x)
 }
 
 #' @export
@@ -290,20 +289,11 @@ vec_cast.mdl_df.mdl_df <- function(x, to, ...){
   if(!setequal(names(x), names(to))) {
     abort("Can't convert between model data frames with different model columns.")
   }
-  check_same_depends(x, to)
-  restore_depends(new_mdl_df(vctrs::tib_cast(x, to, ...)), to)
+  restore_spec(new_mdl_df(vctrs::tib_cast(x, to, ...)), to)
 }
 
-# Model data frames can only be combined with those whose models depend on each
-# other in the same way.
-check_same_depends <- function(x, y) {
-  if(!identical(x%@%"depends", y%@%"depends")) {
-    abort("Can't combine model data frames whose models depend on each other differently.")
-  }
-}
-
-restore_depends <- function(x, from) {
-  attr(x, "depends") <- from%@%"depends"
+# The specification a model data frame was estimated from (if any) is kept
+restore_spec <- function(x, from) {
   attr(x, "spec") <- from%@%"spec"
   x
 }

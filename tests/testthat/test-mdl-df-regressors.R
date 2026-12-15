@@ -18,7 +18,7 @@ test_that("model data frame specifications are estimated into model data frames"
   expect_true(is_composite(fit$sys))
   # Models are named by their response
   expect_named(fit$sys, c("value", "x"))
-  expect_equal(fit$sys %@% "depends", list(value = c(x = "x"), x = set_names(character(), character())))
+  expect_equal(mdl_df_depends(fit$sys), list(value = c(x = "x"), x = set_names(character(), character())))
   expect_equal(response_vars(fit), "value")
 
   # The results are those of its output, labelled by its column
@@ -95,7 +95,7 @@ test_that("regressors are forecast from their models", {
 
   # Time-varying transformation parameters can be forecast by their models
   fit_param <- model(reg_data_tr, sys = cbind(fable::TSLM(resp(value) / x ~ trend()), fable::RW(x)))
-  expect_equal(fit_param$sys %@% "depends", fit$sys %@% "depends")
+  expect_equal(mdl_df_depends(fit_param$sys), mdl_df_depends(fit$sys))
   fc_param <- forecast(mutate(fit_param, sys = simulate_iid(sys, times = 100)), h = 3)
   expect_false(anyNA(fc_param$.mean))
 
@@ -117,9 +117,22 @@ test_that("model columns combined with cbind() forecast regressors", {
   fit <- mutate(fit, sys2 = cbind(lm, sys$x))
   expect_true(is_composite(fit$sys2))
   expect_named(fit$sys2, c("lm", "x"))
-  expect_equal(fit$sys2 %@% "depends", list(lm = c(x = "x"), x = set_names(character(), character())))
+  expect_equal(mdl_df_depends(fit$sys2), list(lm = c(x = "x"), x = set_names(character(), character())))
   fc <- suppressWarnings(forecast(select(fit, sys, sys2), h = 3))
   expect_equal(fc$.mean[fc$.model == "sys2"], fc$.mean[fc$.model == "sys"])
+
+  # The dependencies follow the columns when they're renamed or subset
+  renamed <- fit$sys
+  names(renamed) <- c("value", "regressor")
+  expect_equal(mdl_df_depends(renamed), list(value = c(x = "regressor"), regressor = set_names(character(), character())))
+  fc_renamed <- suppressWarnings(forecast(select(mutate(fit, sys = renamed), sys), h = 3))
+  expect_equal(fc_renamed$.mean[fc_renamed$.model == "sys"], fc$.mean[fc$.model == "sys"])
+  expect_false(is_composite(fit$sys["value"]))
+  expect_false(is_composite(fit$sys["x"]))
+  expect_equal(
+    forecast(select(mutate(fit, sys = fit$sys["value"]), sys), new_data = reg_future)$.mean,
+    forecast(select(fit, sys), new_data = reg_future)$.mean
+  )
 
   # Models of other variables must be used by another model
   expect_error(
@@ -293,7 +306,7 @@ test_that("models with forecast regressors are refit and cross-validated", {
   fit <- model(reg_data_tr, sys = cbind(fable::TSLM(value ~ x), fable::RW(x)))
   refitted <- refit(fit, reg_data)
   expect_true(is_composite(refitted$sys))
-  expect_equal(refitted$sys %@% "depends", fit$sys %@% "depends")
+  expect_equal(mdl_df_depends(refitted$sys), mdl_df_depends(fit$sys))
   expect_equal(NROW(refitted$sys$x[[1]]$data), NROW(reg_data))
 
   cv <- tsibble::stretch_tsibble(reg_data_tr, .init = 50, .step = 5)
