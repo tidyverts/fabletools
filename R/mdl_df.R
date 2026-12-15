@@ -102,6 +102,61 @@ model_col_response <- function(x){
 #' modified, refit and printed as for other model data frames. A composite can
 #' contain other composites, but not other model data frames.
 #'
+#' @section Model data frame specifications:
+#' Model specifications can also be combined with `cbind()`, giving a model
+#' data frame specification which [model()] estimates into a model data frame
+#' column, such as `model(data, sys = cbind(TSLM(Trips ~ GDP), ARIMA(GDP)))`.
+#' Its models are named by the names given, else their response (`Trips` and
+#' `GDP`), and models with the same response are named after their model (such
+#' as `ets` and `ets_2`).
+#'
+#' When a model uses a variable (such as a regressor) that another model of
+#' the model data frame models, that model supplies its future values. Its
+#' forecasts are then ex-ante forecasts, which use forecasts of the regressors
+#' rather than their observed future values. This is a conditional model of
+#' the response given its regressors, together with marginal models of the
+#' regressors, and the models of regressors can themselves use regressors
+#' supplied by other models. Regressors are matched by variable, so
+#' `ARIMA(log(GDP))` supplies `GDP`. A variable can't be modelled by more than
+#' one model, and models can't use each other's variables (use a multivariate
+#' model such as `VAR()` instead).
+#'
+#' The outputs of a model data frame are the models that no other model uses,
+#' and they must all model the same response (that of the mable). Its results
+#' are those of its outputs: with one output (such as `TSLM(Trips ~ GDP)`), the
+#' results are labelled by its column name (`"sys"`), as for composite models,
+#' and with several (such as alternative models of `Trips` which share a model
+#' of `GDP`), they are labelled `"sys$<output>"`. [tidy()], [glance()] and
+#' [coef()] give the results of every model, and [refit()] and [stream()]
+#' modify every model.
+#'
+#' Regressors given in `new_data` are used as given, rather than forecast by
+#' their models, which allows forecasts conditional on scenarios of the
+#' regressors. Otherwise:
+#'
+#' * Outputs forecast from sample paths (such as those modified by
+#'   [bootstrap_iid()] or [simulate_iid()], or within a model data frame
+#'   modified by them) simulate each sample path from simulated sample paths of
+#'   their regressors, so their forecasts include the regressors' uncertainty.
+#'   [generate()] always simulates the regressors.
+#' * Other outputs are forecast from the means of the forecasts of their
+#'   regressors, with a warning that their forecast distributions don't include
+#'   the regressors' uncertainty.
+#'
+#' Bootstrapping the model data frame jointly with [bootstrap_iid()] keeps the
+#' correlation between the residuals of the response and its regressors, and
+#' outputs sharing a model of their regressors are simulated from the same
+#' paths of their regressors. Outputs can be ensembled with
+#' [combination_ensemble()] (e.g. `mutate(fit, ens = combination_ensemble(sys))`),
+#' which combines each output together with the models of its regressors.
+#'
+#' Model data frame specifications can be part of composite models, such as
+#' `decomposition_model(STL(Trips), cbind(TSLM(season_adjust ~ GDP), ARIMA(GDP)))`
+#' and `(cbind(TSLM(Trips ~ GDP), ARIMA(GDP)) + ETS(Trips))/2`, if they have a
+#' single output. The models of a regressor are estimated for each series, so a
+#' regressor shared by several series (such as national GDP for regional
+#' series) is currently modelled, and simulated, separately for each of them.
+#'
 #' As model data frames are data frames, they are spliced into columns by
 #' [dplyr::mutate()] unless named (so use `mutate(fit, avg = mean(ets, arima))`
 #' rather than `mutate(fit, mean(ets, arima))`).
@@ -115,7 +170,7 @@ model_col_response <- function(x){
 #'
 #' @return A model data frame, with the `mdl_df` class.
 #'
-#' @examplesIf requireNamespace("fable", quietly = TRUE)
+#' @examplesIf requireNamespace("fable", quietly = TRUE) && requireNamespace("tsibbledata", quietly = TRUE)
 #' library(fable)
 #' library(dplyr)
 #' fit <- as_tsibble(cbind(mdeaths, fdeaths), pivot_longer = TRUE) %>%
@@ -130,6 +185,18 @@ model_col_response <- function(x){
 #' fit_grp %>%
 #'   forecast(h = "1 year")
 #' accuracy(fit_grp)
+#'
+#' # Forecast the regressors of a model with models of the regressors
+#' aus_economy <- tsibbledata::global_economy %>%
+#'   filter(Country == "Australia")
+#' fit <- aus_economy %>%
+#'   model(sys = cbind(TSLM(log(GDP) ~ log(Population)), ARIMA(log(Population))))
+#' fit
+#'
+#' # Forecast from sample paths, including the uncertainty of the regressors
+#' fit %>%
+#'   mutate(sys = bootstrap_iid(sys, times = 1000)) %>%
+#'   forecast(h = 10)
 #'
 #' @name model_data_frame
 #' @export

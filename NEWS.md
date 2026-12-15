@@ -45,6 +45,17 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   gives the same combination as `combination_model()`, while combining
   individual models (`mdl_ts`) is no longer supported. `conformal_scp()` and
   `stream()` (for decomposition models) don't yet support composite models.
+* Model specifications can be combined with `cbind()` into a model data frame
+  specification (e.g. `model(data, sys = cbind(TSLM(Trips ~ GDP), ARIMA(GDP)))`),
+  which is estimated into a model data frame of its models. A model that uses a
+  variable modelled by another model (such as a regressor) is forecast with
+  the forecasts of that variable (ex-ante forecasts), unless it is given in
+  `new_data`. Forecasts from sample paths (such as with `bootstrap_iid()`)
+  simulate from the sample paths of the regressors, which includes their
+  uncertainty, while other forecasts use the means of the regressors'
+  forecasts, with a warning. The results of a model data frame are those of
+  its outputs (the models that no other model uses), labelled by its column
+  name if it has one output. See `?model_data_frame` for details.
 * Added `bootstrap_iid()`, `bootstrap_block()`, and `simulate_iid()`, which
   wrap a fitted model (via `mutate()`) so that `forecast()`/`generate()`
   produce forecasts from bootstrapped or simulated sample paths instead of
