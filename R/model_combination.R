@@ -83,10 +83,11 @@ combination_model <- function(..., cmbn_fn = combination_ensemble,
 }
 
 # A combination (`mdl_df_combination`) of model columns `cols` (a named list),
-# with `weights` that are either numeric (one for each model) or "inv_var".
+# with `weights` that are either numeric (one for each term, see
+# `combination_terms()`) or "inv_var".
 new_combination <- function(cols, weights, call = caller_env()) {
   for(col in cols) {
-    if(!inherits(col, "mdl_lst") && !is_composite(col)) {
+    if(!inherits(col, "mdl_lst") && !is_composite(col) && !is_output_group_col(col)) {
       abort(sprintf(
         "Only model columns can be combined, not <%s>.",
         if(is_mdl_df(col)) "mdl_df" else vec_ptype_full(col)
@@ -97,10 +98,11 @@ new_combination <- function(cols, weights, call = caller_env()) {
   if(length(resp) > 1) {
     abort("Combined models must have the same response variable.", call = call)
   }
-  if(is.numeric(weights) && length(weights) != length(cols)) {
+  n <- n_combination_terms(cols)
+  if(is.numeric(weights) && length(weights) != n) {
     abort(sprintf(
       "`weights` must have length %i (one weight per model), but has length %i.",
-      length(cols), length(weights)
+      n, length(weights)
     ), call = call)
   }
   new_composite(cols, "mdl_df_combination", weights = weights)
@@ -127,7 +129,8 @@ combination_ensemble <- function(..., weights = c("equal", "inv_var")){
     return(combination_model(..., cmbn_args = list(weights = weights)))
   }
   cols <- expand_outputs(name_models(mdls, exprs = enexprs(...)))
-  new_combination(cols, if(weights == "equal") rep(1/length(cols), length(cols)) else "inv_var")
+  n <- n_combination_terms(cols)
+  new_combination(cols, if(weights == "equal") rep(1/n, n) else "inv_var")
 }
 
 #' Weighted combination
@@ -151,18 +154,36 @@ combination_weighted <- function(..., weights = NULL){
                              cmbn_args = list(weights = weights)))
   }
   cols <- expand_outputs(name_models(mdls, exprs = enexprs(...)))
-  vctrs::vec_assert(weights, numeric(), length(cols))
+  vctrs::vec_assert(weights, numeric(), n_combination_terms(cols))
   new_combination(cols, weights / sum(weights))
 }
 
-# Model data frames with several outputs (such as alternative models sharing
-# the models of their regressors) are ensembled by combining their outputs.
+# Model data frames with several outputs are ensembled by combining their
+# outputs. Outputs sharing the models of their regressors are kept together in
+# their model data frame (see `is_output_group_col()`), so that each sample path
+# of the combination uses the same paths of the regressors for every output.
+# Otherwise (such as for alternative models of the response) each model is a
+# column of the combination.
 expand_outputs <- function(cols) {
   out <- lapply(cols, function(col) {
-    if(is_mdl_df(col) && !is_composite(col)) result_cols(col) else list(col)
+    if(is_mdl_df(col) && !is_composite(col) && !is_output_group_col(col)) unclass(col) else list(col)
   })
   nms <- map2(out, names(cols), function(x, nm) if(length(x) == 1L) nm else names(x))
   set_names(unlist(unname(out), recursive = FALSE), make_unique_names(unlist(nms)))
+}
+
+# A model data frame with several outputs sharing the models of their
+# regressors, whose outputs are each a term of a combination.
+is_output_group_col <- function(col) {
+  is_mdl_df(col) && !is_composite(col) && has_depends(mdl_df_depends(col))
+}
+
+# The number of terms of a combination of model columns `cols`: one for each
+# column, or for each output of a model data frame with several outputs.
+n_combination_terms <- function(cols) {
+  sum(map_int(cols, function(col) {
+    if(is_output_group_col(col)) length(mdl_df_outputs(col)) else 1L
+  }))
 }
 
 # The combination function of model definitions combined with arithmetic, whose
@@ -183,7 +204,8 @@ combination_parts <- function(x, name) {
   } else if(is_mdl_df(x) && !is_composite(x)) {
     abort("Model data frames can't be combined, only model columns (such as those of a model data frame).", call = caller_env(2))
   } else if(inherits(x, "mdl_df_combination") && is.numeric(x%@%"weights") &&
-            identical(class(x)[1], "mdl_df_combination") && is.null(x%@%"spec")) {
+            identical(class(x)[1], "mdl_df_combination") && is.null(x%@%"spec") &&
+            length(x%@%"weights") == length(x)) {
     return(list(models = as.list(unclass(x)), weights = x%@%"weights"))
   }
   list(models = set_names(list(x), name), weights = 1)
@@ -284,8 +306,8 @@ abort_model_arithmetic <- function(call = caller_env()) {
 # The weights of each model, inversely proportional to the variance of their
 # residuals.
 inv_var_weights <- function(models) {
-  inv_var <- map_dbl(models, function(m) {
-    1 / stats::var(residuals(m, type = "response")[[".resid"]], na.rm = TRUE)
+  inv_var <- map_dbl(combination_terms(models), function(m) {
+    1 / stats::var(residual_values(m, type = "response"), na.rm = TRUE)
   })
   inv_var / sum(inv_var)
 }
@@ -313,7 +335,7 @@ response_vars.mdl_df_combination <- function(x) {
 
 new_model_combination <- function(models, weights, spec = NULL) {
   # Weighted sum of back-transformed training responses for data slot
-  resp_data <- map(models, function(m) response(m)[[".response"]])
+  resp_data <- map(combination_terms(models), function(m) response(m)[[".response"]])
   resp <- Reduce(`+`, map2(resp_data, weights, `*`))
   fit <- structure(list(models = models, weights = weights), class = "model_combination")
   new_composite_model(fit, models[[1]], resp, spec = spec)
@@ -340,6 +362,46 @@ new_composite_model <- function(fit, template, resp, spec = NULL) {
     response = response,
     transformation = list(new_transformation(identity, identity))
   )
+}
+
+# The models of the terms of a combination of `models`: each model, or each
+# output of a conditional model with several outputs. Each term has a weight.
+# In-sample results (such as residuals) are those of these models, while
+# forecasts and sample paths supply the regressors of a conditional model's
+# outputs once for all of them (see `term_forecasts()` and `term_sims()`).
+combination_terms <- function(models) {
+  unlist(lapply(models, function(m) {
+    if(is_output_group(m)) conditional_output_models(m[["fit"]]) else list(m)
+  }), recursive = FALSE)
+}
+
+# The forecast distributions of the terms of model `m`.
+term_forecasts <- function(m, new_data, ...) {
+  if(!is_output_group(m)) {
+    return(list(as_forecast_distribution(forecast(m, new_data = new_data, ...))))
+  }
+  new_data <- supply_regressors(m[["fit"]], new_data, paths = FALSE, ...)
+  lapply(conditional_output_models(m[["fit"]]), function(o) {
+    as_forecast_distribution(forecast(o, new_data = new_data, ...))
+  })
+}
+
+# The simulated values of the terms of model `m`, whose outputs are simulated
+# from the same sample paths of their regressors. Bootstrapped models draw the
+# same time points for each of their models (see `bootstrap_combination()`).
+term_sims <- function(m, new_data, ...) {
+  if(!is_output_group(m)) return(list(sim_values(generate(m, new_data = new_data, ...))))
+  if(inherits(m, c("mdl_bootstrap_iid", "mdl_bootstrap_block"))) {
+    m <- bootstrap_combination(m, new_data, block_size = m%@%"block_size")
+  }
+  inputs <- supply_regressors(m[["fit"]], new_data, paths = TRUE, ...)
+  lapply(conditional_output_models(m[["fit"]]), function(o) {
+    sim_values(generate(o, new_data = inputs, ...))
+  })
+}
+
+sim_values <- function(x) {
+  if(is_tsibble(x)) x[[".sim"]] else x
 }
 
 # Composite fits compute their results from those of their `models`.
@@ -386,7 +448,7 @@ sim_times <- function(m) {
     return(sim_times(attr(fit, "component_model")))
   }
   if(inherits(fit, "model_conditional")) {
-    return(sim_times(conditional_output_model(fit)))
+    return(max(0, map_dbl(conditional_output_models(fit), sim_times)))
   }
   if(!inherits(fit, "model_combination")) return(0)
   max(0, map_dbl(fit[["models"]], sim_times))
@@ -411,7 +473,7 @@ forecast.model_combination <- function(object, new_data, specials, ...) {
   times <- map_dbl(models, sim_times)
   if(any(times > 0)) return(forecast_from_paths(object, new_data, max(times), ...))
 
-  dists <- map(models, function(m) as_forecast_distribution(forecast(m, new_data = new_data, ...)))
+  dists <- unlist(map(models, term_forecasts, new_data = new_data, ...), recursive = FALSE)
   
   is_normal <- map_lgl(dists, function(x) !anyNA(x) && all(stats::family(x) == "normal"))
   
@@ -420,7 +482,7 @@ forecast.model_combination <- function(object, new_data, specials, ...) {
     fc_vars  <- map(dists, distributional::variance)
     
     # Estimate correlation structure from in-sample residuals
-    resids    <- map(models, function(m) residuals(m, type = "response")[[".resid"]])
+    resids    <- map(combination_terms(models), residual_values, type = "response")
     resid_mat <- do.call(cbind, resids)
     fc_cov    <- var(resid_mat, na.rm = TRUE)
     fc_cor    <- suppressWarnings(stats::cov2cor(fc_cov))
@@ -456,22 +518,20 @@ generate.model_combination <- function(x, new_data, specials, ...) {
       "i" = "Each model of the combination is simulated with its own innovations."
     ))
   }
-  gens <- map(x$models, generate, new_data = new_data, ...)
-  out  <- gens[[1]]
-  sims <- map(gens, function(g) if(is_tsibble(g)) g[[".sim"]] else g)
-  out[[".sim"]] <- Reduce(`+`, map2(sims, x$weights, `*`))
-  out
+  sims <- unlist(map(x$models, term_sims, new_data = new_data, ...), recursive = FALSE)
+  new_data[[".sim"]] <- Reduce(`+`, map2(sims, x$weights, `*`))
+  new_data
 }
 
 #' @export
 fitted.model_combination <- function(object, ...) {
-  fits <- map(object$models, fitted_values, ...)
+  fits <- map(combination_terms(object$models), fitted_values, ...)
   Reduce(`+`, map2(fits, object$weights, `*`))
 }
 
 #' @export
 residuals.model_combination <- function(object, type = "response", ...) {
-  res <- map(object$models, residual_values, type = "response", ...)
+  res <- map(combination_terms(object$models), residual_values, type = "response", ...)
   Reduce(`+`, map2(res, object$weights, `*`))
 }
 

@@ -159,7 +159,10 @@ model_col_response <- function(x){
 #' outputs sharing a model of their regressors are simulated from the same
 #' paths of their regressors. Outputs can be ensembled with
 #' [combination_ensemble()] (e.g. `mutate(fit, ens = combination_ensemble(sys))`),
-#' which combines each output together with the models of its regressors.
+#' which combines each output together with the models of its regressors. The
+#' models of regressors shared by several outputs are forecast once for all of
+#' them, so each sample path of the ensemble uses the same path of the
+#' regressors for every output.
 #'
 #' Model data frame specifications can be part of composite models, such as
 #' `decomposition_model(STL(Trips), cbind(TSLM(season_adjust ~ GDP), ARIMA(GDP)))`

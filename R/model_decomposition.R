@@ -313,7 +313,7 @@ report.model_combination <- function(object, ...){
   weights <- object$weights
   models  <- object$models
   
-  terms <- map2_chr(weights, models, function(w, m) {
+  terms <- map2_chr(weights, combination_terms(models), function(w, m) {
     nm <- model_sum(m[["fit"]])
     if(w == 1) nm else sprintf("%g * %s", w, nm)
   })

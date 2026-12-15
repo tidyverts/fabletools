@@ -240,15 +240,38 @@ test_that("alternative models can share the models of their regressors", {
   expect_equal(unique(tidy(fit)$.model), c("sys$lm", "sys$arima"))
   expect_equal(glance(fit)$.model, c("sys$lm", "sys$arima"))
 
-  # Their ensemble combines the outputs, each with the model of its regressors
+  # Their ensemble combines the outputs, which share the model of their
+  # regressors
   ens <- mutate(fit, ens = combination_ensemble(sys))
-  expect_named(ens$ens, c("lm", "arima"))
-  expect_named(ens$ens$lm, c("lm", "x"))
-  fc_ens <- suppressWarnings(forecast(select(ens, ens), h = 3))
+  expect_named(ens$ens, "sys")
+  expect_named(ens$ens$sys, c("lm", "arima", "x"))
+  expect_equal(ens$ens%@%"weights", c(0.5, 0.5))
+  expect_equal(unique(tidy(select(ens, ens))$.model), c("ens$sys$lm", "ens$sys$arima"))
+  expect_warning(
+    fc_ens <- forecast(select(ens, ens), h = 3),
+    "mean forecasts of `x`"
+  )
   expect_equal(
     fc_ens$.mean,
     (fc$.mean[fc$.model == "sys$lm"] + fc$.mean[fc$.model == "sys$arima"]) / 2
   )
+  expect_equal(
+    fitted(select(ens, ens))$.fitted,
+    (fitted(fit$sys$lm[[1]])$.fitted + fitted(fit$sys$arima[[1]])$.fitted) / 2
+  )
+  expect_error(
+    mutate(fit, ens = combination_weighted(sys, weights = 1)),
+    "size 2"
+  )
+
+  # Each sample path of the ensemble uses the same path of the regressors for
+  # every output, so it is as uncertain as its (almost identical) outputs
+  set.seed(2026)
+  gen <- generate(select(ens, sys, ens), h = 12, times = 500)
+  gen <- gen[gen$index == max(gen$index), ]
+  var_ens <- stats::var(gen$.sim[gen$.model == "ens"])
+  var_lm <- stats::var(gen$.sim[gen$.model == "sys$lm"])
+  expect_gt(var_ens / var_lm, 0.8)
 
   # Joint bootstrapping draws the same time points for every model
   boot <- mutate(fit, sys = bootstrap_iid(sys, times = 20))

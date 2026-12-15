@@ -45,9 +45,10 @@ composite_row <- function(x, i) {
   UseMethod("composite_row")
 }
 
-# The model of row `i` of a model column, combining the models of composites.
+# The model of row `i` of a model column, combining the models of model data
+# frames (such as composites).
 col_row_model <- function(x, i) {
-  if (is_composite(x)) composite_row(x, i) else vec_data(x)[[i]]
+  if (is_mdl_df(x)) composite_row(x, i) else vec_data(x)[[i]]
 }
 
 # The models of each row of a composite, combined, as a list of models.

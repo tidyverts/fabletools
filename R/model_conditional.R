@@ -227,23 +227,25 @@ output_view <- function(x, output, depends) {
   view
 }
 
-# The models of row `i` of a model data frame with a single output, combined
-# into a model of its output's response, without any variables supplied by its
-# other models.
+# The models of row `i` of a model data frame, combined into a model of its
+# outputs' response, without any variables supplied by its other models. A
+# model data frame with a single output (a composite) gives a model of its
+# output. With several outputs, it gives a model of each output (sharing the
+# models of their regressors), which is only part of a combination (see
+# `combination_terms()`).
 #' @export
 composite_row.mdl_df <- function(x, i) {
   parts <- composite_row_parts(x, i)
   if(!is.null(null <- first_null_model(parts))) return(null)
   depends <- mdl_df_depends(x)
-  output <- graph_outputs(depends)
+  outputs <- graph_outputs(depends)
   fit <- structure(
-    list(models = parts, depends = depends, output = output),
+    list(models = parts, depends = depends, outputs = outputs),
     class = "model_conditional"
   )
-  spec <- x%@%"spec" %||%
-    new_mdl_df_spec(list(parts[[output]]$model), default_model_name(parts[[output]]))
-  new_composite_model(fit, parts[[output]], response(parts[[output]])[[".response"]],
-                      spec = spec)
+  output <- parts[[outputs[[1L]]]]
+  spec <- x%@%"spec" %||% new_mdl_df_spec(list(output$model), default_model_name(output))
+  new_composite_model(fit, output, response(output)[[".response"]], spec = spec)
 }
 
 # ---- Conditional models ----
@@ -251,13 +253,28 @@ composite_row.mdl_df <- function(x, i) {
 # temporary model with a `model_conditional` fit, which forecasts its output
 # with the future values of its regressors supplied by their models.
 
+conditional_output_models <- function(x) {
+  x$models[x$outputs]
+}
+
+# The output of a conditional model with a single output. Conditional models
+# with several outputs are only part of combinations, which use each output.
 conditional_output_model <- function(x) {
-  x$models[[x$output]]
+  if(length(x$outputs) != 1L) {
+    abort("A model with several outputs can only be used within a combination of its outputs.", call = caller_env())
+  }
+  x$models[[x$outputs]]
+}
+
+# Whether a model (`mdl_ts`) is a conditional model with several outputs, each
+# a term of a combination.
+is_output_group <- function(m) {
+  inherits(m[["fit"]], "model_conditional") && length(m[["fit"]][["outputs"]]) > 1L
 }
 
 #' @export
 model_sum.model_conditional <- function(x) {
-  model_sum(conditional_output_model(x))
+  paste(map_chr(conditional_output_models(x), model_sum), collapse = ", ")
 }
 
 #' @export
@@ -308,8 +325,8 @@ residuals.model_conditional <- function(object, type = "innovation", ...) {
 # and their models aren't used.
 supply_regressors <- function(object, new_data, paths, ...) {
   given <- names(new_data)
-  parts <- graph_reach(object$depends, object$output, follow = function(var, part) !var %in% given)
-  parts <- setdiff(parts, object$output)
+  parts <- graph_reach(object$depends, object$outputs, follow = function(var, part) !var %in% given)
+  parts <- setdiff(parts, object$outputs)
   if(length(parts) == 0L) return(new_data)
 
   # Innovations given in `new_data` are those of the output
@@ -329,7 +346,8 @@ supply_regressors <- function(object, new_data, paths, ...) {
   new_data[[".innov"]] <- innov
 
   if(!paths) {
-    warn_regressor_means(part_response(conditional_output_model(object)), supplied)
+    response <- unique(unlist(lapply(conditional_output_models(object), part_response)))
+    warn_regressor_means(response, supplied)
   }
   new_data
 }
