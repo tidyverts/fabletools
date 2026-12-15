@@ -372,27 +372,23 @@ mable_apply <- function (.data, .f, ..., names_to = ".model") {
   return(.data)
 }
 
-dist_types <- function(dist) {
-  map_chr(vec_data(dist), function(x) class(x)[1])
-}
-
 # Variate names of a distribution vector: `variates()` in newer versions of
 # distributional, and `dimnames()` in older versions.
-dist_variates <- function(x) {
-  if(has_variates()) distributional::variates(x) else dimnames(x)
+variate_names <- function(x) {
+  if(utils::packageVersion("distributional") > "0.9.0") {
+    distributional::variates(x)
+  } else {
+    dimnames(x)
+  }
 }
 
-`dist_variates<-` <- function(x, value) {
-  if(has_variates()) {
+`variate_names<-` <- function(x, value) {
+  if(utils::packageVersion("distributional") > "0.9.0") {
     distributional::variates(x) <- value
   } else {
     dimnames(x) <- value
   }
   x
-}
-
-has_variates <- function() {
-  exists("variates", envir = asNamespace("distributional"), inherits = FALSE)
 }
 
 # Check that the data underlying a mable does not already contain columns whose

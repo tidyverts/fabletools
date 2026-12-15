@@ -296,9 +296,11 @@ quantile_score <- function(.dist, .actual, probs = c(0.05,0.25,0.5,0.75,0.95),
 #' @rdname distribution_accuracy_measures
 #' @export
 CRPS <- function(.dist, .actual, n_quantiles = 1000, na.rm = TRUE, ...){
-  dist_type <- dist_types(.dist)
-  is_normal <- dist_type == "dist_normal"
-  is_sample <- dist_type == "dist_sample"
+  # family() errors on missing distributions in distributional <= 0.9.0
+  dist_type <- rep(NA_character_, length(.dist))
+  dist_type[!is.na(.dist)] <- stats::family(.dist[!is.na(.dist)])
+  is_normal <- dist_type %in% "normal"
+  is_sample <- dist_type %in% "sample"
   z <- rep(NA_real_, length(.dist))
   
   if(any(is_normal)){
@@ -310,9 +312,11 @@ CRPS <- function(.dist, .actual, n_quantiles = 1000, na.rm = TRUE, ...){
   }
   if(any(is_sample)){
     z[is_sample] <- map2_dbl(
-      .dist[is_sample], .actual[is_sample], 
-      function(d, y){
-        x <- sort(d$x)
+      distributional::parameters(.dist[is_sample])$x, .actual[is_sample],
+      function(x, y){
+        # Multivariate samples are matrices, which aren't supported
+        if(is.matrix(x)) return(NA_real_)
+        x <- sort(x)
         m <- length(x)
         (2/m) * mean((x-y)*(m*(y<x) - seq_len(m) + 0.5))
       }

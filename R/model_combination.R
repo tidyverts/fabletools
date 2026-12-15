@@ -283,7 +283,7 @@ forecast.model_combination <- function(object, new_data, specials, ...) {
 
   dists <- map(models, function(m) as_forecast_distribution(forecast(m, new_data = new_data, ...)))
   
-  is_normal <- map_lgl(dists, function(x) all(dist_types(x) == "dist_normal"))
+  is_normal <- map_lgl(dists, function(x) !anyNA(x) && all(stats::family(x) == "normal"))
   
   if(all(is_normal)) {
     fc_means <- map(dists, mean)

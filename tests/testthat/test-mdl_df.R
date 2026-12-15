@@ -251,7 +251,7 @@ test_that("modifiers applied to model data frames", {
   expect_s3_class(sim$grp$ets[[1]], "mdl_ts_sim")
   expect_s3_class(sim$grp$lm[[1]], "mdl_ts_sim")
   fc <- forecast(sim, h = 2)
-  expect_true(all(dist_types(dplyr::filter(fc, .model == "grp$lm")$value) == "dist_sample"))
+  expect_true(all(stats::family(dplyr::filter(fc, .model == "grp$lm")$value) == "sample"))
 
   cnf <- mutate(mbl_grp, grp = conformal_scp(grp))
   expect_s3_class(cnf$grp$ets[[1]], "mdl_conformal_scp")
@@ -291,7 +291,7 @@ test_that("bootstrapping a model data frame samples jointly across all of its mo
     expect_true(all(vapply(draws, identical, logical(1L), draws[[1]])))
 
     fc <- forecast(fit, h = 2)
-    expect_true(all(dist_types(dplyr::filter(fc, .model %in% c("grp$ets", "grp$lm"))$value) == "dist_sample"))
+    expect_true(all(stats::family(dplyr::filter(fc, .model %in% c("grp$ets", "grp$lm"))$value) == "sample"))
   }
 
   # Identical models of identical series give identical paths

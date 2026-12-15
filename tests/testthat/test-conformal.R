@@ -16,7 +16,7 @@ test_that("conformal_scp() runs end-to-end and produces valid distributions", {
     mutate(ets = conformal_scp(ets, n_quantiles = 200, min_calibration = 10)) %>%
     forecast(h = 3)
 
-  expect_true(all(dist_types(fc_cp$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_cp$value) == "sample"))
   expect_equal(unique(lengths(distributional::parameters(fc_cp$value)$x)), 200)
   expect_equal(nrow(fc_cp), 3)
   expect_true(all(is.finite(fc_cp$.mean)))
@@ -74,7 +74,7 @@ test_that("conformal_scp() composes with mutate() across model columns/series an
   fc_multi <- mbl_two_id %>%
     mutate(ets = conformal_scp(ets, n_quantiles = 100, min_calibration = 10)) %>%
     forecast(h = 3)
-  expect_true(all(dist_types(fc_multi$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_multi$value) == "sample"))
   expect_equal(n_keys(fc_multi), 2)
 
   # Applied to a model specification before fitting.
@@ -83,7 +83,7 @@ test_that("conformal_scp() composes with mutate() across model columns/series an
   expect_true(inherits(fit_cp$ets[[1]], "mdl_conformal_scp"))
 
   fc_cp <- fit_cp %>% forecast(h = 3)
-  expect_true(all(dist_types(fc_cp$value) == "dist_sample"))
+  expect_true(all(stats::family(fc_cp$value) == "sample"))
 })
 
 test_that("conformal_scp() errors sensibly when there isn't enough data to calibrate", {
@@ -166,7 +166,7 @@ test_that("conformal_scp() calibrates transformed responses on their original sc
   dt <- tsibble::tsibble(t = 1:40, y = exp(cumsum(rnorm(40, 0, 0.1))), index = t)
   fit <- model(dt, rw = fable::RW(log(y)))
   fc <- forecast(mutate(fit, rw = conformal_scp(rw, n_quantiles = 50, min_calibration = 10)), h = 3)
-  expect_true(all(dist_types(fc$y) == "dist_sample"))
+  expect_true(all(stats::family(fc$y) == "sample"))
 
   # The calibration errors are those of the back-transformed refits (with
   # bias adjusted point forecasts)

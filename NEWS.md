@@ -130,6 +130,11 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   silently ignored the transformation of the decomposed response (such as
   `STL(log(y))`) when another model was listed first.
 * Fixed negating a model column of a mable (such as `-ets`) giving an error.
+* Fixed `CRPS()` silently approximating the score of sample distributions from
+  their quantiles instead of computing it exactly from the samples
+  (@hendersontrent, #446).
+* Fixed fabletools with the development version of distributional, where the
+  type of a forecast distribution was no longer recognised.
 * Text forecast horizons of years or months (such as `h = "1 year"`) for data
   with a `Date` or `POSIXct` index now cover exactly that calendar period
   after the end of the data, e.g. 366 days when the year includes 29 February
