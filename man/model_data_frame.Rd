@@ -51,8 +51,8 @@ When printed within a mable, a model data frame is shown as a column for
 each of its models, under the name of its column (such as \code{grp$ets}
 followed by \verb{$arima}).
 
-Results computed from a mable include each model of a model data frame,
-labelled in the \code{.model} column by the string \code{"<name>$<model>"} (e.g.
+Results computed from a mable include each model of a model data frame (or
+each of its outputs, see "Forecasting regressors" below), labelled in the \code{.model} column by the string \code{"<name>$<model>"} (e.g.
 \code{"grp$ets"}). This applies to
 \code{\link[=forecast]{forecast()}}, \code{\link[=generate]{generate()}}, \code{\link[=accuracy]{accuracy()}}, \code{\link[=fitted]{fitted()}}, \code{\link[=residuals]{residuals()}},
 \code{\link[=augment]{augment()}}, \code{\link[=glance]{glance()}}, \code{\link[=tidy]{tidy()}}, \code{\link[=components]{components()}} and \code{\link[=hypothesize]{hypothesize()}}.
@@ -88,11 +88,16 @@ Composite models, such as \code{\link[=decomposition_model]{decomposition_model(
 model data frames of the models they are made from. Unlike other model data
 frames, the results computed from a composite are those of the combined
 model, labelled by its column name (e.g. \code{"dcmp"}), and its models are
-modified, refit and printed as for other model data frames. A composite can
-contain other composites, but not other model data frames.
+modified, refit and printed as for other model data frames. \code{\link[=tidy]{tidy()}} and
+\code{\link[=coef]{coef()}} give the estimates of each of its models (such as
+\code{"dcmp$season_adjust"}), while \code{\link[=glance]{glance()}} summarises the combined model
+with the variance of its residuals (\code{sigma2}), or with the glance of its
+model if it has one (such as a decomposition model with one component). A
+composite can contain other composites, but not model data frames with
+several outputs.
 }
 
-\section{Model data frame specifications}{
+\section{Forecasting regressors}{
 
 Model specifications can also be combined with \code{cbind()}, giving a model
 data frame specification which \code{\link[=model]{model()}} estimates into a model data frame
@@ -102,7 +107,13 @@ Its models are named by the names given, else their response (\code{Trips} and
 as \code{ets} and \code{ets_2}).
 
 When a model uses a variable (such as a regressor) that another model of
-the model data frame models, that model supplies its future values. Its
+a model data frame models, that model supplies its future values. This
+applies to every model data frame, so model columns combined with \code{cbind()}
+give the same model as the specification (e.g.
+\code{mutate(fit, sys2 = cbind(arima, sys$GDP))} forecasts the regressor of
+\code{arima} with the model of \code{GDP} from \code{sys}). As the model columns of a
+mable model its response, models of regressors are only found within model
+data frames. Its
 forecasts are then ex-ante forecasts, which use forecasts of the regressors
 rather than their observed future values. This is a conditional model of
 the response given its regressors, together with marginal models of the
@@ -117,9 +128,9 @@ and they must all model the same response (that of the mable). Its results
 are those of its outputs: with one output (such as \code{TSLM(Trips ~ GDP)}), the
 results are labelled by its column name (\code{"sys"}), as for composite models,
 and with several (such as alternative models of \code{Trips} which share a model
-of \code{GDP}), they are labelled \code{"sys$<output>"}. \code{\link[=tidy]{tidy()}}, \code{\link[=glance]{glance()}} and
-\code{\link[=coef]{coef()}} give the results of every model, and \code{\link[=refit]{refit()}} and \code{\link[=stream]{stream()}}
-modify every model.
+of \code{GDP}), they are labelled \code{"sys$<output>"}. \code{\link[=tidy]{tidy()}} and \code{\link[=coef]{coef()}} give
+the estimates of every model, and \code{\link[=refit]{refit()}} and \code{\link[=stream]{stream()}} modify every
+model.
 
 Regressors given in \code{new_data} are used as given, rather than forecast by
 their models, which allows forecasts conditional on scenarios of the

@@ -41,16 +41,20 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   decomposition model gives its decomposition, `bootstrap_iid()` and
   `bootstrap_block()` sample jointly across all of their models, and
   `refit()` refits a decomposition model to the decomposition of the new data.
+  `tidy()` and `coef()` give the estimates of each model of a composite (such
+  as `dcmp$season_adjust`), and `glance()` gives the variance of the combined
+  model's residuals.
   Combining model columns of a mable (e.g. `mutate(fit, avg = (ets + arima)/2)`)
   gives the same combination as `combination_model()`, while combining
   individual models (`mdl_ts`) is no longer supported. `conformal_scp()` and
   `stream()` (for decomposition models) don't yet support composite models.
 * Model specifications can be combined with `cbind()` into a model data frame
   specification (e.g. `model(data, sys = cbind(TSLM(Trips ~ GDP), ARIMA(GDP)))`),
-  which is estimated into a model data frame of its models. A model that uses a
-  variable modelled by another model (such as a regressor) is forecast with
-  the forecasts of that variable (ex-ante forecasts), unless it is given in
-  `new_data`. Forecasts from sample paths (such as with `bootstrap_iid()`)
+  which is estimated into a model data frame of its models. In any model data
+  frame (including those combined from model columns with `cbind()`), a model
+  that uses a variable modelled by another model (such as a regressor) is
+  forecast with the forecasts of that variable (ex-ante forecasts), unless it
+  is given in `new_data`. Forecasts from sample paths (such as with `bootstrap_iid()`)
   simulate from the sample paths of the regressors, which includes their
   uncertainty, while other forecasts use the means of the regressors'
   forecasts, with a warning. The results of a model data frame are those of

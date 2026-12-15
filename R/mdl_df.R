@@ -64,8 +64,8 @@ model_col_response <- function(x){
 #' each of its models, under the name of its column (such as `grp$ets`
 #' followed by `$arima`).
 #'
-#' Results computed from a mable include each model of a model data frame,
-#' labelled in the `.model` column by the string `"<name>$<model>"` (e.g.
+#' Results computed from a mable include each model of a model data frame (or
+#' each of its outputs, see "Forecasting regressors" below), labelled in the `.model` column by the string `"<name>$<model>"` (e.g.
 #' `"grp$ets"`). This applies to
 #' [forecast()], [generate()], [accuracy()], [fitted()], [residuals()],
 #' [augment()], [glance()], [tidy()], [components()] and [hypothesize()].
@@ -99,10 +99,15 @@ model_col_response <- function(x){
 #' model data frames of the models they are made from. Unlike other model data
 #' frames, the results computed from a composite are those of the combined
 #' model, labelled by its column name (e.g. `"dcmp"`), and its models are
-#' modified, refit and printed as for other model data frames. A composite can
-#' contain other composites, but not other model data frames.
+#' modified, refit and printed as for other model data frames. [tidy()] and
+#' [coef()] give the estimates of each of its models (such as
+#' `"dcmp$season_adjust"`), while [glance()] summarises the combined model
+#' with the variance of its residuals (`sigma2`), or with the glance of its
+#' model if it has one (such as a decomposition model with one component). A
+#' composite can contain other composites, but not model data frames with
+#' several outputs.
 #'
-#' @section Model data frame specifications:
+#' @section Forecasting regressors:
 #' Model specifications can also be combined with `cbind()`, giving a model
 #' data frame specification which [model()] estimates into a model data frame
 #' column, such as `model(data, sys = cbind(TSLM(Trips ~ GDP), ARIMA(GDP)))`.
@@ -111,7 +116,13 @@ model_col_response <- function(x){
 #' as `ets` and `ets_2`).
 #'
 #' When a model uses a variable (such as a regressor) that another model of
-#' the model data frame models, that model supplies its future values. Its
+#' a model data frame models, that model supplies its future values. This
+#' applies to every model data frame, so model columns combined with `cbind()`
+#' give the same model as the specification (e.g.
+#' `mutate(fit, sys2 = cbind(arima, sys$GDP))` forecasts the regressor of
+#' `arima` with the model of `GDP` from `sys`). As the model columns of a
+#' mable model its response, models of regressors are only found within model
+#' data frames. Its
 #' forecasts are then ex-ante forecasts, which use forecasts of the regressors
 #' rather than their observed future values. This is a conditional model of
 #' the response given its regressors, together with marginal models of the
@@ -126,9 +137,9 @@ model_col_response <- function(x){
 #' are those of its outputs: with one output (such as `TSLM(Trips ~ GDP)`), the
 #' results are labelled by its column name (`"sys"`), as for composite models,
 #' and with several (such as alternative models of `Trips` which share a model
-#' of `GDP`), they are labelled `"sys$<output>"`. [tidy()], [glance()] and
-#' [coef()] give the results of every model, and [refit()] and [stream()]
-#' modify every model.
+#' of `GDP`), they are labelled `"sys$<output>"`. [tidy()] and [coef()] give
+#' the estimates of every model, and [refit()] and [stream()] modify every
+#' model.
 #'
 #' Regressors given in `new_data` are used as given, rather than forecast by
 #' their models, which allows forecasts conditional on scenarios of the
