@@ -200,12 +200,12 @@ generate.decomposition_model_single <- function(x, new_data, specials, ...) {
 
 #' @export
 fitted.decomposition_model_single <- function(object, ...) {
-  fitted(attr(object, "component_model"), ...)[[".fitted"]]
+  fitted_values(attr(object, "component_model"), ...)
 }
 
 #' @export
 residuals.decomposition_model_single <- function(object, type = "innovation", ...) {
-  residuals(attr(object, "component_model"), type = type, ...)[[".resid"]]
+  residual_values(attr(object, "component_model"), type = type, ...)
 }
 
 #' @export

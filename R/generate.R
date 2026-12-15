@@ -96,10 +96,10 @@ generate.mdl_bootstrap_block <- function(x, new_data = NULL, h = NULL, times = 1
   generate_mdl_ts_assemble(x, new_data, ...)
 }
 
-# Bootstrap each model of a combination from the same time points, as the
-# combination's own innovations can't be given to them.
+# Bootstrap each model of a composite (such as a combination) from the same
+# time points, as the composite's own innovations can't be given to them.
 bootstrap_combination <- function(x, new_data, block_size = NULL) {
-  if (!inherits(x$fit, "model_combination") || !is.null(new_data[[".innov"]])) return(x)
+  if (!is_composite_fit(x$fit) || !is.null(new_data[[".innov"]])) return(x)
   models <- x$fit$models
   draws <- attr(x, "bootstrap_draws") %||% bootstrap_draw_times(models, new_data, block_size)
   x$fit$models <- lapply(models, function(m) {
@@ -112,7 +112,7 @@ bootstrap_combination <- function(x, new_data, block_size = NULL) {
 # new_data, using the time points drawn jointly with other models if given.
 # Innovations already in new_data are kept.
 bootstrap_innovations <- function(x, new_data, block_size = NULL) {
-  if (!is.null(new_data[[".innov"]]) || is_null_model(x) || inherits(x$fit, "model_combination")) {
+  if (!is.null(new_data[[".innov"]]) || is_null_model(x) || is_composite_fit(x$fit)) {
     return(new_data)
   }
   draws <- attr(x, "bootstrap_draws") %||% bootstrap_draw_times(list(x), new_data, block_size)

@@ -286,13 +286,9 @@ composite_row.mdl_df_combination <- function(x, i) {
   if(!is.null(null <- first_null_model(parts))) return(null)
   weights <- x%@%"weights"
   if(identical(weights, "inv_var")) weights <- inv_var_weights(parts)
-  out <- new_model_combination(unname(parts), weights)
   # The combined models of a specification (such as from combination_model())
   # are modified by its modifiers.
-  if(!is.null(spec <- x%@%"spec")) {
-    out <- new_model(out$fit, spec, out$data, out$response, out$transformation)
-  }
-  out
+  new_model_combination(unname(parts), weights, spec = x%@%"spec")
 }
 
 #' @export
@@ -300,50 +296,56 @@ response_vars.mdl_df_combination <- function(x) {
   model_col_response(x[[1L]])
 }
 
-#' @export
-refit.mdl_df_combination <- function(object, new_data = NULL, ...) {
-  out <- lapply(unclass(object), call_with_new_data, .f = refit, new_data = new_data, ...)
-  restore_composite(out, object)
-}
-
-#' @export
-stream.mdl_df_combination <- function(object, new_data = NULL, ...) {
-  out <- lapply(unclass(object), call_with_new_data, .f = stream, new_data = new_data, ...)
-  restore_composite(out, object)
-}
-
 # ---- Combined models (N-way convolution solved in one step) ----
 # The models of each row of a combination (or decomposition) are combined into
 # a temporary model with a `model_combination` fit, which computes its results
 # from those of its models.
 
-new_model_combination <- function(models, weights) {
+new_model_combination <- function(models, weights, spec = NULL) {
   # Weighted sum of back-transformed training responses for data slot
   resp_data <- map(models, function(m) response(m)[[".response"]])
   resp <- Reduce(`+`, map2(resp_data, weights, `*`))
-  
-  comb_response <- models[[1]][["response"]]
-  
-  # The combination uses the first model's specification, without any of its
-  # modifiers (which apply to that model, not the combination).
-  spec <- models[[1]][["model"]]
-  if (any(grepl("^mdl_spec_", class(spec)))) {
-    spec <- clone_model_definition(spec)
-    class(spec) <- class(spec)[!grepl("^mdl_spec_", class(spec))]
+  fit <- structure(list(models = models, weights = weights), class = "model_combination")
+  new_composite_model(fit, models[[1]], resp, spec = spec)
+}
+
+# A temporary model combining the models of a composite, with fit `fit`. It is
+# a model of the back-transformed response `resp`, with the response of
+# `template` (one of its models). Its specification is `spec` (whose modifiers
+# modify the combined model), else that of `template` without any of its
+# modifiers (which apply to that model, not the combination).
+new_composite_model <- function(fit, template, resp, spec = NULL) {
+  if(is.null(spec)) {
+    spec <- template[["model"]]
+    if (any(grepl("^mdl_spec_", class(spec)))) {
+      spec <- clone_model_definition(spec)
+      class(spec) <- class(spec)[!grepl("^mdl_spec_", class(spec))]
+    }
   }
+  response <- template[["response"]]
   new_model(
-    structure(
-      list(models = models, weights = weights),
-      class = "model_combination"
-    ),
+    fit,
     model = spec,
-    data = transmute(
-      models[[1]][["data"]],
-      !!expr_name(comb_response[[1]]) := resp
-    ),
-    response = comb_response,
+    data = transmute(template[["data"]], !!expr_name(response[[1]]) := resp),
+    response = response,
     transformation = list(new_transformation(identity, identity))
   )
+}
+
+# Composite fits compute their results from those of their `models`.
+is_composite_fit <- function(x) {
+  inherits(x, "model_combination")
+}
+
+# The fitted values and residuals of a model, as vectors.
+fitted_values <- function(object, ...) {
+  f <- fitted(object, ...)
+  if(is_tsibble(f)) f[[".fitted"]] else f
+}
+
+residual_values <- function(object, type = "innovation", ...) {
+  r <- residuals(object, type = type, ...)
+  if(is_tsibble(r)) r[[".resid"]] else r
 }
 
 #' @export
@@ -363,6 +365,14 @@ sim_times <- function(m) {
   max(0, map_dbl(fit[["models"]], sim_times))
 }
 
+# The forecast distribution of a composite's fit from `n_paths` simulated
+# sample paths, as forecast distributions can't be combined with sample paths.
+# (The deprecated `times` argument of forecast() can be in `...`.)
+forecast_from_paths <- function(object, new_data, n_paths, ...) {
+  sim <- generate(object, new_data = replicate_new_data(new_data, n_paths), ...)
+  distributional::dist_sample(vctrs::vec_split(sim[[".sim"]], sim[[index_var(sim)]])$val)
+}
+
 #' @importFrom stats var
 #' @export
 forecast.model_combination <- function(object, new_data, specials, ...) {
@@ -372,10 +382,7 @@ forecast.model_combination <- function(object, new_data, specials, ...) {
   # Combine the sample paths of models forecast from them (such as with
   # bootstrap_iid()), as their forecast distributions can't be combined.
   times <- map_dbl(models, sim_times)
-  if(any(times > 0)) {
-    sim <- generate(object, new_data = replicate_new_data(new_data, max(times)), ...)
-    return(distributional::dist_sample(vctrs::vec_split(sim[[".sim"]], sim[[index_var(sim)]])$val))
-  }
+  if(any(times > 0)) return(forecast_from_paths(object, new_data, max(times), ...))
 
   dists <- map(models, function(m) as_forecast_distribution(forecast(m, new_data = new_data, ...)))
   
@@ -431,19 +438,13 @@ generate.model_combination <- function(x, new_data, specials, ...) {
 
 #' @export
 fitted.model_combination <- function(object, ...) {
-  fits <- map(object$models, function(m) {
-    f <- fitted(m, ...)
-    if(is_tsibble(f)) f[[".fitted"]] else f
-  })
+  fits <- map(object$models, fitted_values, ...)
   Reduce(`+`, map2(fits, object$weights, `*`))
 }
 
 #' @export
 residuals.model_combination <- function(object, type = "response", ...) {
-  res <- map(object$models, function(m) {
-    r <- residuals(m, type = "response", ...)
-    if(is_tsibble(r)) r[[".resid"]] else r
-  })
+  res <- map(object$models, residual_values, type = "response", ...)
   Reduce(`+`, map2(res, object$weights, `*`))
 }
 

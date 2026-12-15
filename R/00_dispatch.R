@@ -212,9 +212,11 @@ dispatch_mdl_df <- function(x, ..., .f) {
   tibble::new_tibble(lapply(unclass(x), .f, ...), nrow = NROW(x))
 }
 
+# Every model column is modified, keeping the classes and attributes of the
+# model data frame (such as those of composites and modifiers).
 dispatch_mdl_df_modify <- function(x, ..., .f) {
   if (is_legacy_mable(x)) return(.f(upgrade_mable(x), ...))
-  new_mdl_df(lapply(unclass(x), .f, ...))
+  restore_mdl_df_modifier(new_mdl_df(lapply(unclass(x), .f, ...)), x)
 }
 
 # `.new_data` holds the data for each model.
