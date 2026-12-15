@@ -28,19 +28,10 @@ estimate_decomposition <- function(.data, .model){
 
   mdls <- map(specs, function(x) estimate(cmp, x))
 
-  alias_vars <- function(expr, aliases){
-    vars <- all.vars(expr)
-    alias_vars <- aliases[intersect(vars, names(aliases))] %>%
-      map(alias_vars, aliases = aliases) %>%
-      invoke(c, .)
-    unname(c(setdiff(vars, names(aliases)), alias_vars))
-  }
-
+  # The components modelled, with aliases (such as `season_adjust`) resolved
+  # to the components they're made from
   mdl_resp <- map(mdls, part_response)
-  mdl_vars <- mdl_resp %>%
-    unlist() %>%
-    map(function(x) alias_vars(sym(x), aliases = aliases)) %>%
-    invoke(c, .)
+  mdl_vars <- graph_leaves(map(aliases, all.vars), unlist(mdl_resp))
 
   miss_vars <- setdiff(req_vars, mdl_vars)
 
