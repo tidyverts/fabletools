@@ -71,28 +71,23 @@ test_that("Joint combination: sum/mean/weighted.mean methods work correctly", {
       rw     = fable::RW(value ~ drift()),
       ets    = fable::ETS(value)
     )
-  m_sn <- fit$snaive[[1]]
-  m_rw <- fit$rw[[1]]
-  m_et <- fit$ets[[1]]
+  cmbn <- fit |>
+    mutate(
+      cm_mean = mean(snaive, rw, ets),
+      cm_wm = weighted.mean(snaive, w = c(1, 2, 3), rw, ets),
+      cm_sum = sum(snaive, rw, ets),
+      cm_equal_wm = weighted.mean(snaive, w = c(1, 1, 1), rw, ets)
+    )
   
-  # mean() creates equal-weight model_combination
-  cm_mean <- mean(m_sn, m_rw, m_et)
-  expect_s3_class(cm_mean$fit, "model_combination")
-  expect_equal(cm_mean$fit$weights, rep(1/3, 3), tolerance = 1e-9)
-  
-  # weighted.mean() normalises weights and stores them
-  cm_wm <- weighted.mean(m_sn, w = c(1, 2, 3), m_rw, m_et)
-  expect_s3_class(cm_wm$fit, "model_combination")
-  expect_equal(cm_wm$fit$weights, c(1, 2, 3) / 6, tolerance = 1e-9)
-  
-  # sum() uses unit weights (arithmetic sum, not average)
-  cm_sum <- sum(m_sn, m_rw, m_et)
-  expect_s3_class(cm_sum$fit, "model_combination")
-  expect_equal(cm_sum$fit$weights, c(1, 1, 1))
+  # The combinations are model data frames of their models
+  expect_s3_class(cmbn$cm_mean, "mdl_df_combination")
+  expect_named(cmbn$cm_mean, c("snaive", "rw", "ets"))
+  expect_equal(cmbn$cm_mean %@% "weights", rep(1/3, 3), tolerance = 1e-9)
+  expect_equal(cmbn$cm_wm %@% "weights", c(1, 2, 3) / 6, tolerance = 1e-9)
+  expect_equal(cmbn$cm_sum %@% "weights", c(1, 1, 1))
+  expect_equal(cmbn$cm_equal_wm %@% "weights", rep(1/3, 3), tolerance = 1e-9)
   
   # mean() and combination_ensemble(equal) should yield the same forecast
-  fc_mean <- forecast(cm_mean, us_deaths_tr[0,])  # empty new_data trick
-  
   mbl_ens <- us_deaths_tr |>
     model(
       cmbn = combination_model(
@@ -100,11 +95,14 @@ test_that("Joint combination: sum/mean/weighted.mean methods work correctly", {
         cmbn_args = list(weights = "equal")
       )
     )
-  fc_ens <- forecast(mbl_ens, h = 6)
+  expect_equal(
+    forecast(mbl_ens, h = 6)$value,
+    forecast(select(cmbn, cm_mean), h = 6)$value
+  )
   
-  # Weighted mean with equal weights matches equal-weight ensemble
-  cm_equal_wm <- weighted.mean(m_sn, w = c(1, 1, 1), m_rw, m_et)
-  expect_equal(cm_equal_wm$fit$weights, rep(1/3, 3), tolerance = 1e-9)
+  # Individual models can't be combined
+  expect_error(mean(fit$snaive[[1]], fit$rw[[1]]), "can't be combined")
+  expect_error(fit$snaive[[1]] + fit$rw[[1]], "can't be combined")
 })
 
 test_that("Joint combination: weighted.mean weight length mismatch errors", {
@@ -112,11 +110,9 @@ test_that("Joint combination: weighted.mean weight length mismatch errors", {
   
   fit <- us_deaths_tr |>
     model(snaive = fable::SNAIVE(value), rw = fable::RW(value ~ drift()))
-  m_sn <- fit$snaive[[1]]
-  m_rw <- fit$rw[[1]]
   
   expect_error(
-    weighted.mean(m_sn, w = c(0.5, 0.3, 0.2), m_rw),
+    weighted.mean(fit$snaive, w = c(0.5, 0.3, 0.2), fit$rw),
     regexp = "length 2"
   )
 })
@@ -156,7 +152,7 @@ test_that("Combination modelling", {
       rw = fable::RW(value ~ drift()),
       cmbn = (fable::SNAIVE(value) + fable::RW(value ~ drift()))/2
     ) %>% 
-    mutate(combination_ensemble(snaive, rw, weights = "inv_var"))
+    mutate(wt = combination_ensemble(snaive, rw, weights = "inv_var"))
   fbl_snaive <- forecast(select(mbl_cmbn, 1))
   fbl_rw <- forecast(select(mbl_cmbn, 2))
   fbl_cmbn <- forecast(select(mbl_cmbn, 3))
@@ -183,10 +179,12 @@ test_that("model combinations with modified models", {
       b = fable::RW(value ~ drift())
     )
 
-  # A combination isn't modified by the modifiers of its models
+  # A combination isn't modified by the modifiers of its models, which keep
+  # them
   cmbn <- mutate(fit, c1 = (a_spec + b) / 2, c2 = (b + a_spec) / 2)
-  expect_identical(class(cmbn$c1[[1]]), "mdl_ts")
-  expect_identical(class(cmbn$c2[[1]]), "mdl_ts")
+  expect_identical(class(composite_row(cmbn$c1, 1)), "mdl_ts")
+  expect_identical(class(composite_row(cmbn$c2, 1)), "mdl_ts")
+  expect_s3_class(cmbn$c1$a_spec[[1]], "mdl_bootstrap_iid")
 
   # Combinations with a simulated model are combined from sample paths
   cmbn <- fit %>%
@@ -208,5 +206,5 @@ test_that("model combinations with modified models", {
 
   # Combinations draw their own innovations
   new_data <- dplyr::mutate(tsibble::new_data(us_deaths_tr, 3), .innov = 0)
-  expect_error(generate(mutate(fit, c = a + b)$c[[1]], new_data), "can't be given for a combination")
+  expect_error(generate(composite_row(mutate(fit, c = a + b)$c, 1), new_data), "can't be given for a combination")
 })

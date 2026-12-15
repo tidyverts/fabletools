@@ -1,12 +1,13 @@
-train_combination <- function(.data, specials, ..., cmbn_fn, cmbn_args){
-  mdls <- dots_list(...)
-  
-  # Estimate model definitions
-  mdl_def <- map_lgl(mdls, inherits, "mdl_spec")
-  mdls[mdl_def] <- mdls[mdl_def] %>% 
-    map(function(x) estimate(self$data, x))
-  
-  do.call(cmbn_fn, c(mdls, cmbn_args))[["fit"]]
+# Estimate a combination model for a single series, as a combination composite
+# (`mdl_df_combination`) with one row.
+estimate_combination <- function(.data, .model){
+  cols <- map(.model$extra$models, function(x) as_model_col(estimate(.data, x)))
+  out <- exec(.model$extra$cmbn_fn, !!!cols, !!!.model$extra$cmbn_args)
+  if(!inherits(out, "mdl_df_combination")) {
+    abort("The combination function `cmbn_fn` must return a combination of its models (such as from `combination_ensemble()`).")
+  }
+  attr(out, "spec") <- .model
+  out
 }
 
 #' Combination modelling
@@ -17,6 +18,19 @@ train_combination <- function(.data, specials, ..., cmbn_fn, cmbn_args){
 #' distributed forecasts.
 #' 
 #' A combination model can also be produced using mathematical operations.
+#' 
+#' @details
+#' A combination model is estimated as a [model data frame][model_data_frame]
+#' of its models, with a column for each model. These are named by the names
+#' given in `...`, or otherwise the lowercase name of each model (such as
+#' `ets`). The forecasts (and other results) computed from the mable are those
+#' of the combination, labelled by the name of its column. Each model of the
+#' combination can be obtained from its column, such as with
+#' `mutate(fit, ets = cmbn$ets)`.
+#' 
+#' Model columns of a mable can also be combined with mathematical operations
+#' (e.g. `mutate(fit, cmbn = (ets + arima)/2)`), [combination_ensemble()] or
+#' [combination_weighted()].
 #'
 #' @param ... Model definitions used in the combination.
 #' @param cmbn_fn A function used to produce the combination.
@@ -46,181 +60,262 @@ train_combination <- function(.data, specials, ..., cmbn_fn, cmbn_args){
 combination_model <- function(..., cmbn_fn = combination_ensemble,
                               cmbn_args = list()){
   mdls <- dots_list(...)
-  if(!any(map_lgl(mdls, inherits, "mdl_spec"))){
-    abort("`combination_model()` must contain at least one valid model definition.")
+  if(length(mdls) == 0 || !all(map_lgl(mdls, inherits, "mdl_spec"))){
+    abort("`combination_model()` must be given model definitions.")
   }
+  mdls <- name_models(mdls, exprs = enexprs(...))
   
   # Guess the response variable without transformations
-  resp <- Reduce(intersect, lapply(Filter(function(x) inherits(x, "mdl_spec"), mdls), function(x) all.vars(model_lhs(x))))
+  resp <- Reduce(intersect, lapply(mdls, function(x) all.vars(model_lhs(x))))
   if(length(resp) == 0) abort("`combination_model()` must use component models with the same response variable.")
   
-  cmbn_model <- new_model_class("cmbn_mdl", train = train_combination, 
-                                specials = new_specials(xreg = function(...) NULL))
+  cmbn_model <- new_model_class(
+    "cmbn_mdl",
+    train = function(...) abort("Combination models are estimated as a model data frame of their models."),
+    specials = new_specials(xreg = function(...) NULL),
+    composite = function(.data) estimate_combination(.data, self),
+    composite_name = "cmbn"
+  )
   fml <- mdls[[1]]$formula
   fml <- quo_set_expr(fml, sym(resp[[1]]))
-  new_model_definition(cmbn_model, !!fml, ..., 
+  new_model_definition(cmbn_model, !!fml, models = mdls,
                        cmbn_fn = cmbn_fn, cmbn_args = cmbn_args)
+}
+
+# A combination (`mdl_df_combination`) of model columns `cols` (a named list),
+# with `weights` that are either numeric (one for each model) or "inv_var".
+new_combination <- function(cols, weights, call = caller_env()) {
+  for(col in cols) {
+    if(!inherits(col, "mdl_lst") && !is_composite(col)) {
+      abort(sprintf(
+        "Only model columns can be combined, not <%s>.",
+        if(is_mdl_df(col)) "mdl_df" else vec_ptype_full(col)
+      ), call = call)
+    }
+  }
+  resp <- unique(compact(map(cols, model_col_response)))
+  if(length(resp) > 1) {
+    abort("Combined models must have the same response variable.", call = call)
+  }
+  if(is.numeric(weights) && length(weights) != length(cols)) {
+    abort(sprintf(
+      "`weights` must have length %i (one weight per model), but has length %i.",
+      length(cols), length(weights)
+    ), call = call)
+  }
+  new_composite(cols, "mdl_df_combination", weights = weights)
 }
 
 #' Ensemble combination
 #' 
-#' @param ... Estimated models used in the ensemble.
+#' @param ... Estimated models used in the ensemble, such as the model columns
+#' of a mable (within [dplyr::mutate()]), or model definitions to create a
+#' [combination_model()].
 #' @param weights The method used to weight each model in the ensemble.
+#' 
+#' @return For model columns, a combination of the models as a
+#' [model data frame][model_data_frame], with a column for each model.
 #' 
 #' @seealso [`combination_weighted()`]
 #' 
 #' @export
 combination_ensemble <- function(..., weights = c("equal", "inv_var")){
   mdls <- dots_list(...)
+  weights <- match.arg(weights)
   
   if(all(map_lgl(mdls, inherits, "mdl_spec"))){
     return(combination_model(..., cmbn_args = list(weights = weights)))
   }
-  
-  weights <- match.arg(weights)
-  
-  if(weights == "equal"){
-    out <- do.call(mean, mdls)
-  }
-  else if(weights == "inv_var") {
-    # For multi-series, each mdls[[i]] is an mdl_lst; index by series
-    series_list <- if(is_model(mdls[[1]])) {
-      list(mdls)
-    } else {
-      k <- length(mdls[[1]])
-      map(seq_len(k), function(i) map(mdls, `[[`, i))
-    }
-    out <- map(series_list, function(series_models) {
-      inv_var <- map_dbl(series_models, function(m) {
-        1 / var(residuals(m, type = "response")[[".resid"]], na.rm = TRUE)
-      })
-      w <- inv_var / sum(inv_var)
-      new_model_combination(series_models, w)
-    })
-    if(is_model(mdls[[1]])) out <- out[[1]]
-  }
-  
-  if(is_model(out)){
-    out$response <- mdls[[1]]$response
-  }
-  else{
-    out <- structure(
-      map(out, `[[<-`, "response", mdls[[1]][[1]]$response), 
-      class = c("mdl_lst", "lst_mdl", "list"))
-  }
-  out
+  cols <- name_models(mdls, exprs = enexprs(...))
+  new_combination(cols, if(weights == "equal") rep(1/length(cols), length(cols)) else "inv_var")
 }
 
 #' Weighted combination
 #' 
-#' @param ... Estimated models used in the ensemble.
-#' @param weights The numeric weights applied to each model in `...`
+#' @param ... Estimated models used in the ensemble, such as the model columns
+#' of a mable (within [dplyr::mutate()]), or model definitions to create a
+#' [combination_model()].
+#' @param weights The numeric weights applied to each model in `...`, which
+#' are normalised to sum to 1.
+#' 
+#' @inherit combination_ensemble return
 #' 
 #' @seealso [`combination_ensemble()`]
 #' 
 #' @export
 combination_weighted <- function(..., weights = NULL){
   mdls <- dots_list(...)
-  resp_var <- mdls[[1]]$response
   
   if(all(map_lgl(mdls, inherits, "mdl_spec"))){
     return(combination_model(..., cmbn_fn = combination_weighted,
                              cmbn_args = list(weights = weights)))
   }
   vctrs::vec_assert(weights, numeric(), length(mdls))
-  
-  # Normalisation is handled inside weighted.mean.mdl_ts / new_model_combination
-  out <- do.call(weighted.mean, c(list(x = mdls[[1]], w = weights), mdls[-1]))
-  out$response <- resp_var
-  out
+  cols <- name_models(mdls, exprs = enexprs(...))
+  new_combination(cols, weights / sum(weights))
+}
+
+# The combination function of model definitions combined with arithmetic, whose
+# weights are used as is.
+combination_arithmetic <- function(..., weights){
+  new_combination(list2(...), weights)
+}
+
+# The models and weights of a combination, or of a single model with a weight
+# of 1. Combinations of arithmetic (with numeric weights) are flattened, unless
+# they've been modified (as their modifiers apply to the whole combination).
+combination_parts <- function(x, name) {
+  if(inherits(x, "mdl_spec")) {
+    if(is_composite_spec(x) && identical(x$extra$cmbn_fn, combination_arithmetic) &&
+       !any(grepl("^mdl_spec_", class(x)))) {
+      return(list(models = x$extra$models, weights = x$extra$cmbn_args$weights))
+    }
+  } else if(is_mdl_df(x) && !is_composite(x)) {
+    abort("Model data frames can't be combined, only model columns (such as those of a model data frame).", call = caller_env(2))
+  } else if(inherits(x, "mdl_df_combination") && is.numeric(x%@%"weights") &&
+            identical(class(x)[1], "mdl_df_combination") && is.null(x%@%"spec")) {
+    return(list(models = as.list(unclass(x)), weights = x%@%"weights"))
+  }
+  list(models = set_names(list(x), name), weights = 1)
+}
+
+combination_part_name <- function(expr, x) {
+  names(name_models(list(x), exprs = list(expr)))
+}
+
+# Arithmetic on models (model definitions or model columns) combines them.
+# `combine` creates the combination from its named models and weights.
+combination_ops <- function(generic, e1, e2, e1_expr, e2_expr, combine,
+                            is_mdl, call = caller_env()) {
+  ok <- switch(generic, `+` = , `-` = , `*` = , `/` = TRUE, FALSE)
+  if (!ok) {
+    abort(sprintf("`%s` is not meaningful for models.", generic), call = call)
+  }
+  if(is.null(e2)) {
+    if(generic == "+") return(e1)
+    if(generic != "-") abort(sprintf("Unary `%s` is not meaningful for models.", generic), call = call)
+    p <- combination_parts(e1, combination_part_name(e1_expr, e1))
+    return(combine(p$models, -p$weights))
+  }
+  if(generic == "/" && is_mdl(e2)){
+    abort("Models can't be divided by a model.", call = call)
+  }
+  if(generic == "*" && is_mdl(e1) && is_mdl(e2)){
+    abort("Models can't be multiplied by a model.", call = call)
+  }
+  if(generic %in% c("+", "-")) {
+    if(!is_mdl(e1) || !is_mdl(e2)) {
+      abort(sprintf("Models can only be added to or subtracted from other models, not numbers."), call = call)
+    }
+    p1 <- combination_parts(e1, combination_part_name(e1_expr, e1))
+    p2 <- combination_parts(e2, combination_part_name(e2_expr, e2))
+    sign <- if(generic == "+") 1 else -1
+    models <- c(p1$models, p2$models)
+    names(models) <- make_unique_names(names(models))
+    return(combine(models, c(p1$weights, p2$weights * sign)))
+  }
+  # Scaling by a number
+  if(is_mdl(e2)) {
+    tmp <- e1; e1 <- e2; e2 <- tmp; e1_expr <- e2_expr
+  }
+  if(!is.numeric(e2) || length(e2) != 1) {
+    abort("Models can only be scaled by a single number.", call = call)
+  }
+  p <- combination_parts(e1, combination_part_name(e1_expr, e1))
+  combine(p$models, p$weights * if(generic == "*") e2 else 1/e2)
 }
 
 #' @export
 Ops.mdl_spec <- function(e1, e2){
-  e1_expr <- enexpr(e1)
-  e2_expr <- enexpr(e2)
-  ok <- switch(.Generic, `+` = , `-` = , `*` = , `/` = TRUE, FALSE)
-  if (!ok) {
-    warn(sprintf("`%s` not meaningful for model definitions", .Generic))
-    return(rep.int(NA, max(length(e1), if (!missing(e2)) length(e2))))
-  }
-  if(.Generic == "/" && is_model(e2)){
-    warn(sprintf("Cannot divide by a model definition"))
-    return(rep.int(NA, max(length(e1), if (!missing(e2)) length(e2))))
-  }
-  
-  combination_model(e1, e2, cmbn_fn = .Generic)
+  combination_ops(
+    .Generic, e1, if(!missing(e2)) e2, substitute(e1), if(!missing(e2)) substitute(e2),
+    combine = function(models, weights) {
+      combination_model(!!!models, cmbn_fn = combination_arithmetic,
+                        cmbn_args = list(weights = weights))
+    },
+    is_mdl = function(x) inherits(x, "mdl_spec")
+  )
 }
 
-# Extract the component models and weights from any mdl_ts, treating a
-# non-joint model as a single-element joint with weight 1. A decomposition model
-# is a combination of its components, but it isn't split into them since they
-# have different responses and don't include its transformation.
-.cj_parts <- function(m) {
-  if(inherits(m[["fit"]], "model_combination") && 
-     !inherits(m[["fit"]], "decomposition_model")) {
-    list(models = m[["fit"]]$models, weights = m[["fit"]]$weights)
-  } else {
-    list(models = list(m), weights = 1)
-  }
+is_model_col_operand <- function(x) {
+  inherits(x, "mdl_lst") || is_mdl_df(x)
 }
+
+# Model columns (`mdl_lst`) and composites (`mdl_df`) share the same method, so
+# that they can be combined with each other.
+ops_model_col <- function(e1, e2){
+  # Mables can also have the `mdl_df` class (see `is_mdl_df()`)
+  if(is_mable(e1) || (!missing(e2) && is_mable(e2))) return(NextMethod())
+  combination_ops(
+    .Generic, e1, if(!missing(e2)) e2, substitute(e1), if(!missing(e2)) substitute(e2),
+    combine = new_combination, is_mdl = is_model_col_operand
+  )
+}
+
+#' @export
+Ops.mdl_lst <- ops_model_col
+#' @export
+Ops.mdl_df <- ops_model_col
+#' @export
+Ops.lst_mdl <- ops_model_col
 
 #' @export
 Ops.mdl_ts <- function(e1, e2){
-  ok <- switch(.Generic, `+` = , `-` = , `*` = , `/` = TRUE, FALSE)
-  if (!ok) {
-    warn(sprintf("`%s` not meaningful for models", .Generic))
-    return(rep.int(NA, max(length(e1), if (!missing(e2)) length(e2))))
-  }
-  if(.Generic == "/" && !missing(e2) && is_model(e2)){
-    warn("Cannot divide by a model")
-    return(rep.int(NA, length(e1)))
-  }
-  if(.Generic == "*" && !missing(e2) && is_model(e1) && is_model(e2)){
-    warn("Multiplying models is not supported")
-    return(rep.int(NA, length(e1)))
-  }
-  
-  # Unary + and -
-  if(missing(e2)){
-    if(.Generic == "+") return(e1)
-    cmp <- .cj_parts(e1)
-    return(new_model_combination(cmp$models, -cmp$weights))
-  }
-  
-  # model +/- model: merge component lists, negating e2 weights for subtraction
-  if(.Generic %in% c("+", "-") && is_model(e1) && is_model(e2)){
-    c1   <- .cj_parts(e1)
-    c2   <- .cj_parts(e2)
-    sign <- if(.Generic == "+") 1 else -1
-    return(new_model_combination(c(c1$models, c2$models), c(c1$weights, c2$weights * sign)))
-  }
-  
-  # model * scalar  or  model / scalar: scale the weights
-  if(.Generic %in% c("*", "/") && is_model(e1)){
-    cmp    <- .cj_parts(e1)
-    scalar <- if(.Generic == "*") e2 else 1/e2
-    return(new_model_combination(cmp$models, cmp$weights * scalar))
-  }
-  # scalar * model
-  if(.Generic == "*" && is_model(e2)){
-    cmp <- .cj_parts(e2)
-    return(new_model_combination(cmp$models, cmp$weights * e1))
-  }
-  
-  warn(sprintf("`%s` not meaningful for models", .Generic))
-  rep.int(NA, max(length(e1), length(e2)))
+  abort_model_arithmetic()
+}
+
+abort_model_arithmetic <- function(call = caller_env()) {
+  abort(c(
+    "Individual models can't be combined.",
+    i = "Combine the model columns of a mable instead, e.g. `mutate(fit, cmbn = (ets + arima)/2)`."
+  ), call = call)
+}
+
+# The weights of each model, inversely proportional to the variance of their
+# residuals.
+inv_var_weights <- function(models) {
+  inv_var <- map_dbl(models, function(m) {
+    1 / stats::var(residuals(m, type = "response")[[".resid"]], na.rm = TRUE)
+  })
+  inv_var / sum(inv_var)
 }
 
 #' @export
-Ops.mdl_lst <- function(e1, e2){
-  if(missing(e2)) return(new_mdl_lst(map(e1, match.fun(.Generic))))
-  new_mdl_lst(map2(e1, e2, .Generic))
+composite_row.mdl_df_combination <- function(x, i) {
+  parts <- composite_row_parts(x, i)
+  if(!is.null(null <- first_null_model(parts))) return(null)
+  weights <- x%@%"weights"
+  if(identical(weights, "inv_var")) weights <- inv_var_weights(parts)
+  out <- new_model_combination(unname(parts), weights)
+  # The combined models of a specification (such as from combination_model())
+  # are modified by its modifiers.
+  if(!is.null(spec <- x%@%"spec")) {
+    out <- new_model(out$fit, spec, out$data, out$response, out$transformation)
+  }
+  out
 }
-#' @export
-Ops.lst_mdl <- deprecate_lst_mdl(Ops.mdl_lst)
 
-# ---- Joint combination (N-way convolution solved in one step) ----
+#' @export
+response_vars.mdl_df_combination <- function(x) {
+  model_col_response(x[[1L]])
+}
+
+#' @export
+refit.mdl_df_combination <- function(object, new_data = NULL, ...) {
+  out <- lapply(unclass(object), call_with_new_data, .f = refit, new_data = new_data, ...)
+  restore_composite(out, object)
+}
+
+#' @export
+stream.mdl_df_combination <- function(object, new_data = NULL, ...) {
+  out <- lapply(unclass(object), call_with_new_data, .f = stream, new_data = new_data, ...)
+  restore_composite(out, object)
+}
+
+# ---- Combined models (N-way convolution solved in one step) ----
+# The models of each row of a combination (or decomposition) are combined into
+# a temporary model with a `model_combination` fit, which computes its results
+# from those of its models.
 
 new_model_combination <- function(models, weights) {
   # Weighted sum of back-transformed training responses for data slot
@@ -352,23 +447,24 @@ residuals.model_combination <- function(object, type = "response", ...) {
   Reduce(`+`, map2(res, object$weights, `*`))
 }
 
-# ---- sum / mean / weighted.mean for model objects ----
+# ---- sum / mean / weighted.mean for model columns ----
 
-#' Combine models jointly via sum, mean, or weighted mean
+#' Combine model columns via sum, mean, or weighted mean
 #' 
-#' These methods allow multiple fitted models to be combined into a single
-#' joint combination model. Unlike the pairwise arithmetic approach (e.g.
-#' `(m1 + m2 + m3)/3`), these solve the N-way convolution of all component
-#' distributions simultaneously using the full residual covariance matrix,
-#' so the result is invariant to the order in which models are listed.
+#' These methods combine model columns of a mable (within
+#' [dplyr::mutate()]) into a combination of their models, as a
+#' [model data frame][model_data_frame]. The forecast distributions of the
+#' combination are found from all of its models jointly, using the
+#' covariance of their residuals, so the result doesn't depend on the order
+#' in which models are listed.
 #' 
-#' @param x The first model (or a list/`mdl_lst` of models).
-#' @param ... Additional models to include in the combination.
+#' @param x The first model column.
+#' @param ... Additional model columns to include in the combination.
 #' @param w A numeric vector of weights, one per model (will be normalised to
 #'   sum to 1).
 #' @param na.rm Ignored; present for compatibility with the `Summary` generic.
 #' 
-#' @return A fitted combination model (`mdl_ts`) of class `model_combination`.
+#' @return A combination of the models, as a model data frame.
 #' 
 #' @seealso [combination_ensemble()], [combination_weighted()]
 #' @keywords internal
@@ -377,91 +473,43 @@ NULL
 
 #' @rdname model_combination_ops
 #' @export
-Summary.mdl_ts <- function(..., na.rm = FALSE) {
-  switch(.Generic,
-    sum = {
-      mdls <- list(...)
-      new_model_combination(mdls, rep(1, length(mdls)))
-    },
-    abort(paste0("`", .Generic, "` is not meaningful for model objects."))
-  )
-}
-
-#' @rdname model_combination_ops
-#' @export
-mean.mdl_ts <- function(x, ...) {
-  mdls <- c(list(x), list(...))
-  n    <- length(mdls)
-  new_model_combination(mdls, rep(1 / n, n))
-}
-
-#' @rdname model_combination_ops
-#' @importFrom stats weighted.mean
-#' @export
-weighted.mean.mdl_ts <- function(x, w, ...) {
-  mdls <- c(list(x), list(...))
-  if(length(w) != length(mdls)) {
-    abort(paste0(
-      "`w` must have length ", length(mdls),
-      " (one weight per model), but has length ", length(w), "."
-    ))
-  }
-  new_model_combination(mdls, w / sum(w))
-}
-
-# mdl_lst variants apply the operation elementwise across series
-
-#' @rdname model_combination_ops
-#' @export
 Summary.mdl_lst <- function(..., na.rm = FALSE) {
-  switch(.Generic,
-    sum = {
-      mdls <- list(...)
-      k    <- length(mdls[[1]])
-      new_mdl_lst(map(seq_len(k), function(i) {
-        series_models <- map(mdls, `[[`, i)
-        new_model_combination(series_models, rep(1, length(series_models)))
-      }))
-    },
-    abort(paste0("`", .Generic, "` is not meaningful for model objects."))
-  )
+  if(.Generic != "sum") {
+    abort(paste0("`", .Generic, "` is not meaningful for models."))
+  }
+  cols <- name_models(list(...), exprs = as.list(substitute(list(...)))[-1L])
+  new_combination(cols, rep(1, length(cols)))
 }
 
 #' @rdname model_combination_ops
 #' @export
 mean.mdl_lst <- function(x, ...) {
-  mdls <- c(list(x), list(...))
-  n    <- length(mdls)
-  k    <- length(mdls[[1]])
-  new_mdl_lst(map(seq_len(k), function(i) {
-    series_models <- map(mdls, `[[`, i)
-    new_model_combination(series_models, rep(1 / n, n))
-  }))
+  cols <- name_models(list(x, ...), exprs = as.list(substitute(list(x, ...)))[-1L])
+  new_combination(cols, rep(1 / length(cols), length(cols)))
 }
 
-
 #' @rdname model_combination_ops
+#' @importFrom stats weighted.mean
 #' @export
 weighted.mean.mdl_lst <- function(x, w, ...) {
-  mdls <- c(list(x), list(...))
   if(!is.numeric(w)) {
     cli::cli_abort(
       c("{.arg w} must be a numeric vector of weights.",
         "i" = "Did you forget to name the argument? Use {.code weighted.mean(..., w = <weights>)}.")
     )
   }
-  if(length(w) != length(mdls)) {
+  cols <- name_models(list(x, ...), exprs = as.list(substitute(list(x, ...)))[-1L])
+  if(length(w) != length(cols)) {
     cli::cli_abort(
-      c("{.arg w} must have length {length(mdls)} (one weight per {.cls mdl_lst}), but has length {length(w)}.")
+      c("{.arg w} must have length {length(cols)} (one weight per model column), but has length {length(w)}.")
     )
   }
-  w <- w / sum(w)
-  k <- length(mdls[[1]])
-  new_mdl_lst(map(seq_len(k), function(i) {
-    series_models <- map(mdls, `[[`, i)
-    new_model_combination(series_models, w)
-  }))
+  new_combination(cols, w / sum(w))
 }
 
-
-
+#' @export
+Summary.mdl_ts <- function(..., na.rm = FALSE) abort_model_arithmetic()
+#' @export
+mean.mdl_ts <- function(x, ...) abort_model_arithmetic()
+#' @export
+weighted.mean.mdl_ts <- function(x, w, ...) abort_model_arithmetic()

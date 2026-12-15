@@ -2,20 +2,11 @@
 % Please edit documentation in R/model_combination.R
 \name{model_combination_ops}
 \alias{model_combination_ops}
-\alias{Summary.mdl_ts}
-\alias{mean.mdl_ts}
-\alias{weighted.mean.mdl_ts}
 \alias{Summary.mdl_lst}
 \alias{mean.mdl_lst}
 \alias{weighted.mean.mdl_lst}
-\title{Combine models jointly via sum, mean, or weighted mean}
+\title{Combine model columns via sum, mean, or weighted mean}
 \usage{
-\method{Summary}{mdl_ts}(..., na.rm = FALSE)
-
-\method{mean}{mdl_ts}(x, ...)
-
-\method{weighted.mean}{mdl_ts}(x, w, ...)
-
 \method{Summary}{mdl_lst}(..., na.rm = FALSE)
 
 \method{mean}{mdl_lst}(x, ...)
@@ -23,24 +14,25 @@
 \method{weighted.mean}{mdl_lst}(x, w, ...)
 }
 \arguments{
-\item{...}{Additional models to include in the combination.}
+\item{...}{Additional model columns to include in the combination.}
 
 \item{na.rm}{Ignored; present for compatibility with the \code{Summary} generic.}
 
-\item{x}{The first model (or a list/\code{mdl_lst} of models).}
+\item{x}{The first model column.}
 
 \item{w}{A numeric vector of weights, one per model (will be normalised to
 sum to 1).}
 }
 \value{
-A fitted combination model (\code{mdl_ts}) of class \code{model_combination}.
+A combination of the models, as a model data frame.
 }
 \description{
-These methods allow multiple fitted models to be combined into a single
-joint combination model. Unlike the pairwise arithmetic approach (e.g.
-\code{(m1 + m2 + m3)/3}), these solve the N-way convolution of all component
-distributions simultaneously using the full residual covariance matrix,
-so the result is invariant to the order in which models are listed.
+These methods combine model columns of a mable (within
+\code{\link[dplyr:mutate]{dplyr::mutate()}}) into a combination of their models, as a
+\link[=model_data_frame]{model data frame}. The forecast distributions of the
+combination are found from all of its models jointly, using the
+covariance of their residuals, so the result doesn't depend on the order
+in which models are listed.
 }
 \seealso{
 \code{\link[=combination_ensemble]{combination_ensemble()}}, \code{\link[=combination_weighted]{combination_weighted()}}

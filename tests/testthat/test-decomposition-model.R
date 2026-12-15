@@ -211,7 +211,7 @@ test_that("combining decomposition models", {
   resid <- residuals(cmbn, type = "response")
   resid <- split(resid$.resid, resid$.model)
   expect_equal(resid$avg, (resid$d + resid$e)/2)
-  expect_equal(response(cmbn$total[[1]])$.response, 2 * us_deaths$value)
+  expect_equal(response(composite_row(cmbn$total, 1))$.response, 2 * us_deaths$value)
   
   set.seed(1)
   sim <- generate(dplyr::select(cmbn, d, e), h = 3)$.sim

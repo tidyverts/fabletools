@@ -7,9 +7,15 @@
 combination_ensemble(..., weights = c("equal", "inv_var"))
 }
 \arguments{
-\item{...}{Estimated models used in the ensemble.}
+\item{...}{Estimated models used in the ensemble, such as the model columns
+of a mable (within \code{\link[dplyr:mutate]{dplyr::mutate()}}), or model definitions to create a
+\code{\link[=combination_model]{combination_model()}}.}
 
 \item{weights}{The method used to weight each model in the ensemble.}
+}
+\value{
+For model columns, a combination of the models as a
+\link[=model_data_frame]{model data frame}, with a column for each model.
 }
 \description{
 Ensemble combination

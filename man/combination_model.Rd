@@ -21,6 +21,18 @@ distributed forecasts.
 }
 \details{
 A combination model can also be produced using mathematical operations.
+
+A combination model is estimated as a \link[=model_data_frame]{model data frame}
+of its models, with a column for each model. These are named by the names
+given in \code{...}, or otherwise the lowercase name of each model (such as
+\code{ets}). The forecasts (and other results) computed from the mable are those
+of the combination, labelled by the name of its column. Each model of the
+combination can be obtained from its column, such as with
+\code{mutate(fit, ets = cmbn$ets)}.
+
+Model columns of a mable can also be combined with mathematical operations
+(e.g. \code{mutate(fit, cmbn = (ets + arima)/2)}), \code{\link[=combination_ensemble]{combination_ensemble()}} or
+\code{\link[=combination_weighted]{combination_weighted()}}.
 }
 \examples{
 \dontshow{if (requireNamespace("fable", quietly = TRUE)) withAutoprint(\{ # examplesIf}
