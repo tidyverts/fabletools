@@ -77,20 +77,37 @@ as_model_col <- function(x) {
   if (is_mdl_df(x)) x else new_mdl_lst(list(x))
 }
 
-# Combine the composites (with one row each) estimated for each series into a
-# model column. Series whose composite failed to estimate (giving a NULL model
-# with `.safely`) have that NULL model for every model of the composite.
+# Models that are part of another model (such as the components of a
+# decomposition model) must be a single model, rather than a model data frame
+# of alternative models.
+check_single_model <- function(x, call = caller_env()) {
+  if (is_mdl_df(x) && !is_composite(x)) {
+    abort(c(
+      "A model data frame with several outputs can't be part of another model.",
+      i = sprintf(
+        "Its outputs %s are each a model of the response.",
+        paste0("`", conditional_outputs(x), "`", collapse = ", ")
+      )
+    ), call = call)
+  }
+  x
+}
+
+# Combine the model data frames (with one row each, such as composites)
+# estimated for each series into a model column. Series whose model data frame
+# failed to estimate (giving a NULL model with `.safely`) have that NULL model
+# for every model of the model data frame.
 bind_composite_rows <- function(rows, call = caller_env()) {
-  is_cmp <- vapply(rows, is_composite, logical(1L))
-  if (!any(is_cmp)) return(new_mdl_lst(rows))
-  template <- rows[[which(is_cmp)[1L]]]
-  rows[!is_cmp] <- lapply(rows[!is_cmp], null_composite_row, template = template)
+  is_df <- vapply(rows, is_mdl_df, logical(1L))
+  if (!any(is_df)) return(new_mdl_lst(rows))
+  template <- rows[[which(is_df)[1L]]]
+  rows[!is_df] <- lapply(rows[!is_df], null_composite_row, template = template)
   rbind_composite(rows, call = call)
 }
 
 null_composite_row <- function(null, template) {
   cols <- lapply(unclass(template), function(col) {
-    if (is_composite(col)) null_composite_row(null, col) else new_mdl_lst(list(null))
+    if (is_mdl_df(col)) null_composite_row(null, col) else new_mdl_lst(list(null))
   })
   restore_composite(cols, template)
 }
@@ -112,7 +129,7 @@ rbind_composite <- function(rows, call = caller_env()) {
   }
   cols <- lapply(set_names(nms), function(nm) {
     parts <- lapply(rows, `[[`, nm)
-    if (is_composite(parts[[1L]])) return(rbind_composite(parts, call = call))
+    if (is_mdl_df(parts[[1L]])) return(rbind_composite(parts, call = call))
     out <- new_mdl_lst(unlist(lapply(parts, vec_data), recursive = FALSE))
     attributes(out) <- attributes(parts[[1L]])
     out
@@ -129,6 +146,9 @@ rbind_composite <- function(rows, call = caller_env()) {
 default_model_name <- function(x) {
   if (inherits(x, "mdl_df_decomposition")) return("dcmp")
   if (inherits(x, "mdl_df_combination")) return("cmbn")
+  if (inherits(x, "mdl_df_conditional")) {
+    return(default_model_name(x[[conditional_outputs(x)[[1L]]]]))
+  }
   if (inherits(x, "mdl_lst")) {
     for (m in vec_data(x)) if (!is_null_model(m)) return(default_model_name(m))
     return("model")
@@ -171,6 +191,21 @@ spec_call_name <- function(expr, x) {
   }
   if (!identical(make.names(fn), fn)) return(NULL)
   tolower(fn)
+}
+
+# Names for the models of a model data frame estimated from specifications
+# (such as the components of a decomposition model): their names (`nms`), else
+# their response, or their default name if another model has the same response
+# (such as alternative models of one variable). Duplicated names are made
+# unique with a suffix (`_2`).
+name_parts <- function(models, nms = names2(models),
+                       defaults = map_chr(models, default_model_name)) {
+  resp <- map_chr(models, function(m) part_response(m)[[1L]])
+  shared <- resp %in% resp[duplicated(resp)]
+  auto <- nms == ""
+  nms[auto & !shared] <- resp[auto & !shared]
+  nms[auto & shared] <- defaults[auto & shared]
+  set_names(models, make_unique_names(nms))
 }
 
 make_unique_names <- function(x) {
@@ -251,6 +286,7 @@ vec_cast_composite <- function(x, to, ...) {
 check_composite_compatible <- function(x, y, ...) {
   same <- identical(class(x), class(y)) && identical(names(x), names(y)) &&
     identical(x %@% "weights", y %@% "weights") &&
+    identical(x %@% "depends", y %@% "depends") &&
     identical(x %@% "decomposition", y %@% "decomposition")
   if (!same) {
     vctrs::stop_incompatible_type(

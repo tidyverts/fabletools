@@ -325,7 +325,7 @@ unpack_model_results <- function(x, call = caller_env()){
     out <- map2(x, names(x), function(col, nm) {
       # Composites (such as decomposition models) are a single model
       if(!is.data.frame(col) || is_composite(col)) return(set_names(list(col), nm))
-      res <- unpack(unclass(col))
+      res <- unpack(result_cols(col))
       set_names(res, paste0(nm, "$", names(res)))
     })
     unlist(unname(out), recursive = FALSE) %||% list()

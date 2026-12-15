@@ -171,7 +171,8 @@ dispatch_mbl_df_empty <- function(x, ..., .new_data = NULL) {
 # (such as reconciliation) are dropped as they apply to the models it replaces.
 placeholder_model_col <- function(x, ptype) {
   if (is_mdl_df(x) && !is_composite(x)) {
-    return(new_mdl_df(lapply(as.list(x), placeholder_model_col, ptype)))
+    out <- new_mdl_df(lapply(as.list(x), placeholder_model_col, ptype))
+    return(restore_mdl_df_modifier(out, x))
   }
   new_mdl_lst(rep(list(ptype), vec_size(x)))
 }
@@ -207,9 +208,11 @@ dispatch_mbl_df_modify <- function(x, ..., .f, .new_data = NULL) {
   )
 }
 
-dispatch_mdl_df <- function(x, ..., .f) {
+# The results are those of each model column of `.cols`, which are the model
+# columns giving the results of the model data frame (see `result_cols()`).
+dispatch_mdl_df <- function(x, ..., .f, .cols = result_cols(x)) {
   if (is_legacy_mable(x)) return(.f(upgrade_mable(x), ...))
-  tibble::new_tibble(lapply(unclass(x), .f, ...), nrow = NROW(x))
+  tibble::new_tibble(lapply(.cols, .f, ...), nrow = NROW(x))
 }
 
 # Every model column is modified, keeping the classes and attributes of the

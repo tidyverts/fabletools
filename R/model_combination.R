@@ -126,7 +126,7 @@ combination_ensemble <- function(..., weights = c("equal", "inv_var")){
   if(all(map_lgl(mdls, inherits, "mdl_spec"))){
     return(combination_model(..., cmbn_args = list(weights = weights)))
   }
-  cols <- name_models(mdls, exprs = enexprs(...))
+  cols <- expand_outputs(name_models(mdls, exprs = enexprs(...)))
   new_combination(cols, if(weights == "equal") rep(1/length(cols), length(cols)) else "inv_var")
 }
 
@@ -150,9 +150,19 @@ combination_weighted <- function(..., weights = NULL){
     return(combination_model(..., cmbn_fn = combination_weighted,
                              cmbn_args = list(weights = weights)))
   }
-  vctrs::vec_assert(weights, numeric(), length(mdls))
-  cols <- name_models(mdls, exprs = enexprs(...))
+  cols <- expand_outputs(name_models(mdls, exprs = enexprs(...)))
+  vctrs::vec_assert(weights, numeric(), length(cols))
   new_combination(cols, weights / sum(weights))
+}
+
+# Model data frames with several outputs (such as alternative models sharing
+# the models of their regressors) are ensembled by combining their outputs.
+expand_outputs <- function(cols) {
+  out <- lapply(cols, function(col) {
+    if(is_mdl_df(col) && !is_composite(col)) result_cols(col) else list(col)
+  })
+  nms <- map2(out, names(cols), function(x, nm) if(length(x) == 1L) nm else names(x))
+  set_names(unlist(unname(out), recursive = FALSE), make_unique_names(unlist(nms)))
 }
 
 # The combination function of model definitions combined with arithmetic, whose
@@ -334,7 +344,7 @@ new_composite_model <- function(fit, template, resp, spec = NULL) {
 
 # Composite fits compute their results from those of their `models`.
 is_composite_fit <- function(x) {
-  inherits(x, "model_combination")
+  inherits(x, c("model_combination", "model_conditional"))
 }
 
 # The fitted values and residuals of a model, as vectors.
@@ -354,12 +364,16 @@ model_sum.model_combination <- function(x) {
 }
 
 # The number of sample paths a model is forecast from (0 if it isn't), including
-# those of a decomposition model's components.
+# those of a decomposition model's components, and of the output of a
+# conditional model (whose regressors are then also simulated).
 sim_times <- function(m) {
   if(inherits(m, "mdl_ts_sim")) return(m%@%"times")
   fit <- m[["fit"]]
   if(inherits(fit, "decomposition_model_single")) {
     return(sim_times(attr(fit, "component_model")))
+  }
+  if(inherits(fit, "model_conditional")) {
+    return(sim_times(conditional_output_model(fit)))
   }
   if(!inherits(fit, "model_combination")) return(0)
   max(0, map_dbl(fit[["models"]], sim_times))

@@ -131,13 +131,13 @@ forecast.mbl_df <- function(object, new_data = NULL, h = NULL,
   response <- unname(response_vars(object))
   # The point forecasts are computed from the distributions here, so methods
   # still computing them for each model (and returning a fable) compute none.
-  inject(dispatch_mbl_df(
+  combine_regressor_warnings(inject(dispatch_mbl_df(
     object, point_forecast = list(), !!!dots,
     key_data = key_data(object),
     .f = forecast, .values_to = ".fc", .keep_new_data = TRUE,
     .unnest = function(x, col, key) unnest_fable(x, col, key, response, point_forecast),
     .new_data = new_data
-  ))
+  )))
 }
 
 # Bind the future time points of each series for horizon `h` as its

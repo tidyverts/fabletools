@@ -115,7 +115,7 @@ first_model <- function(x){
   for(col in x) {
     mdl <- if(is_composite(col)) {
       if(vec_size(col) > 0) composite_row(col, 1L)
-    } else if(is.data.frame(col)) first_model(col) else detect_model(col)
+    } else if(is.data.frame(col)) first_model(result_cols(col)) else detect_model(col)
     if(!is.null(mdl)) return(mdl)
   }
   NULL

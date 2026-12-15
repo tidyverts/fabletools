@@ -1,0 +1,381 @@
+# Model data frame specifications and conditional models
+#
+# `cbind()` on model specifications gives a model data frame specification,
+# which is estimated into a model data frame with a column for each of its
+# models (named by the names given, else their response). When a model uses a
+# variable that another model models (such as a regressor), the model of that
+# variable supplies its future values when forecasting. This factorises the
+# joint model of the variables into a conditional model of the response given
+# its regressors, and marginal models of the regressors: p(y, x) = p(y | x) p(x).
+#
+# These dependencies are found from the variables each model uses and models
+# (see `model_depends()`), and are stored in the `depends` attribute: a list with
+# an element for each model column, naming the column supplying each variable
+# it uses. The outputs of the model data frame are the models that no other
+# model uses, which give its response and results:
+#
+# * With one output, it is a composite (`mdl_df_conditional`,
+#   `mdl_df_composite`), whose results are those of its output, forecast with
+#   its regressors forecast by their models.
+# * With several outputs (alternative models of the response, which can share
+#   the models of their regressors), it is a `mdl_df_conditional` whose results
+#   are those of each output (labelled `<name>$<output>`). Each output's results
+#   are computed from the composite of the output and the models it uses (see
+#   `result_cols()`).
+#
+# A model data frame specification without any dependencies is estimated into
+# a plain model data frame, as with `cbind()` on the model columns of a mable.
+
+#' @rdname model_data_frame
+#' @export
+cbind.mdl_spec <- function(..., deparse.level = 1){
+  specs <- list(...)
+  if(!all(map_lgl(specs, inherits, "mdl_spec"))) {
+    abort("Model specifications can only be combined with other model specifications.")
+  }
+  # The default names of models sharing a response are found from their
+  # expressions (e.g. `naive` for `NAIVE(y)`, which is estimated as a `RW()`).
+  # cbind() is dispatched internally, so these are recovered from the
+  # caller's expressions (as with cbind.data.frame()).
+  exprs <- as.list(substitute(list(...)))[-1L]
+  defaults <- map2_chr(specs, exprs, function(x, expr) {
+    spec_call_name(expr, x) %||% default_model_name(x)
+  })
+
+  # Unnamed model data frame specifications are extended with their models
+  nms <- names2(specs)
+  models <- list()
+  for(i in seq_along(specs)) {
+    if(nms[i] == "" && is_mdl_df_spec(specs[[i]])) {
+      parts <- specs[[i]]$extra$models
+      parts_defaults <- specs[[i]]$extra$default_names
+    } else {
+      parts <- set_names(specs[i], nms[i])
+      parts_defaults <- defaults[i]
+    }
+    models <- c(models, set_names(
+      map2(parts, parts_defaults, function(m, d) structure(list(m), default_name = d)),
+      names2(parts)
+    ))
+  }
+  new_mdl_df_spec(
+    map(models, `[[`, 1L),
+    map_chr(models, function(x) x%@%"default_name")
+  )
+}
+
+is_mdl_df_spec <- function(x) {
+  inherits(x, "mdl_spec") && isTRUE(x$mdl_df_spec)
+}
+
+# A model data frame specification of model specifications `models`, with the
+# names of models sharing a response defaulting to `default_names`.
+new_mdl_df_spec <- function(models, default_names) {
+  # The specification is of the response of its output: the first model whose
+  # response isn't used by another model.
+  output <- models[[spec_output(models)]]
+  mdl_df_model <- new_model_class(
+    "model data frame",
+    train = function(...) abort("Model data frame specifications are estimated as a model data frame of their models."),
+    specials = new_specials(xreg = function(...) NULL),
+    composite = function(.data) estimate_mdl_df_spec(.data, self),
+    composite_name = default_model_name(output),
+    mdl_df_spec = TRUE
+  )
+  new_model_definition(
+    mdl_df_model, !!quo_set_expr(output$formula, model_lhs(output)),
+    models = set_names(models, names2(models)), default_names = unname(default_names)
+  )
+}
+
+# The position of the first model specification whose response variables aren't
+# used by the other models, found from the variables of their formulas.
+spec_output <- function(models) {
+  rhs_vars <- function(x) {
+    if(is_composite_spec(x)) return(unlist(lapply(x$extra$models, rhs_vars)))
+    all.vars(model_rhs(x))
+  }
+  used <- lapply(seq_along(models), function(i) unlist(lapply(models[-i], rhs_vars)))
+  is_output <- map2_lgl(models, used, function(m, u) !any(all.vars(model_lhs(m)) %in% u))
+  if(any(is_output)) which(is_output)[[1L]] else 1L
+}
+
+# Estimate a model data frame specification for a single series, as a model
+# data frame with one row.
+estimate_mdl_df_spec <- function(.data, .model) {
+  fits <- map(.model$extra$models, function(x) check_single_model(estimate(.data, x)))
+  fits <- name_parts(fits, defaults = .model$extra$default_names)
+  depends <- model_depends(fits)
+  cols <- map(fits, as_model_col)
+  check_output_responses(cols, depends)
+  if(all(lengths(depends) == 0L)) return(new_mdl_df(cols))
+  new_conditional(cols, depends, spec = .model)
+}
+
+new_conditional <- function(cols, depends, spec = NULL) {
+  composite <- if(length(graph_outputs(depends)) == 1L) "mdl_df_composite"
+  mdl_wrap_col(
+    new_mdl_df(cols), c("mdl_df_conditional", composite),
+    depends = depends, spec = spec
+  )
+}
+
+# The variables of the data that a model (or a model data frame with one row)
+# uses, other than its response: the variables of its formula's right hand side
+# (such as regressors) and the time-varying parameters of its transformation.
+# Specials such as `trend()` don't use any variables of the data.
+model_inputs <- function(x) {
+  if(is_mdl_df(x)) {
+    models <- lapply(unclass(x), function(col) if(is_mdl_df(col)) col else vec_data(col)[[1L]])
+    return(setdiff(
+      unlist(lapply(models, model_inputs)),
+      unlist(lapply(models, part_response))
+    ))
+  }
+  if(is_null_model(x)) return(character())
+  vars <- c(all.vars(model_rhs(x$model)), model_transformation_params(x))
+  setdiff(unique(vars), part_response(x))
+}
+
+# The models (named) supplying the variables used by each of `models`. A model
+# supplies a variable if it is its response, so `ARIMA(log(GDP))` supplies
+# `GDP` (and a model using `log(GDP)` applies the transformation itself).
+model_depends <- function(models, call = caller_env()) {
+  resp <- map(models, part_response)
+  depends <- map2(map(models, model_inputs), resp, function(vars, own) {
+    vars <- setdiff(vars, own)
+    suppliers <- map(vars, function(v) names(resp)[map_lgl(resp, function(r) v %in% r)])
+    names(suppliers) <- vars
+    if(any(lengths(suppliers) > 1L)) {
+      v <- vars[lengths(suppliers) > 1L][[1L]]
+      abort(c(
+        sprintf("`%s` is modelled by more than one model (%s), so its forecasts are ambiguous.",
+                v, paste0("`", suppliers[[v]], "`", collapse = ", ")),
+        i = "Use a single model for each regressor of the other models."
+      ), call = call)
+    }
+    unlist(suppliers[lengths(suppliers) == 1L])
+  })
+  depends <- map(depends, function(x) x %||% set_names(character(), character()))
+  graph_order(depends, on_cycle = function(path) {
+    abort(c(
+      sprintf("The models depend on each other's variables (%s).", paste0("`", path, "`", collapse = " uses ")),
+      i = "Use a multivariate model (such as `VAR()`) for variables that depend on each other."
+    ), call = call)
+  })
+  depends
+}
+
+# The outputs of a model data frame must model the same response, as the
+# models of a mable do.
+check_output_responses <- function(cols, depends, call = caller_env()) {
+  outputs <- graph_outputs(depends)
+  resp <- map(cols[outputs], model_col_response)
+  if(length(unique(resp)) > 1L) {
+    abort(c(
+      "The models of a model data frame specification must model the same response, unless they model the regressors of another model.",
+      i = sprintf(
+        "%s aren't used by the other models, but model %s.",
+        paste0("`", outputs, "`", collapse = ", "),
+        paste0("`", unique(unlist(resp)), "`", collapse = ", ")
+      )
+    ), call = call)
+  }
+}
+
+# The outputs of a model data frame: the models that no other model uses.
+conditional_outputs <- function(x) {
+  depends <- x%@%"depends"
+  if(is.null(depends)) names(x) else graph_outputs(depends)
+}
+
+# The model columns giving the results of a model data frame, named by their
+# model. These are the outputs of a conditional model data frame, each a
+# composite of the output and the models supplying its variables (or the output
+# alone if it uses none). Applied to results (a data frame of results for each
+# model), these are its columns.
+result_cols <- function(x) {
+  if(!inherits(x, "mdl_df_conditional")) return(unclass(x))
+  outputs <- conditional_outputs(x)
+  set_names(lapply(outputs, conditional_view, x = x), outputs)
+}
+
+conditional_view <- function(x, output) {
+  depends <- x%@%"depends"
+  nodes <- intersect(names(x), graph_reach(depends, output))
+  if(length(nodes) == 1L) return(x[[output]])
+  new_conditional(unclass(x)[nodes], graph_subset(depends, nodes), spec = x%@%"spec")
+}
+
+#' @export
+response_vars.mdl_df_conditional <- function(x) {
+  unique(unlist(map(unclass(x)[conditional_outputs(x)], model_col_response), use.names = FALSE))
+}
+
+#' @export
+composite_row.mdl_df_conditional <- function(x, i) {
+  parts <- composite_row_parts(x, i)
+  if(!is.null(null <- first_null_model(parts))) return(null)
+  output <- conditional_outputs(x)
+  fit <- structure(
+    list(models = parts, depends = x%@%"depends", output = output),
+    class = "model_conditional"
+  )
+  new_composite_model(fit, parts[[output]], response(parts[[output]])[[".response"]],
+                      spec = x%@%"spec")
+}
+
+# Generics describing the models (rather than the response) give the results
+# of each model, labelled `<name>$<model>`.
+conditional_parts_method <- function(generic, env = caller_env()) {
+  generic <- ensym(generic)
+  new_function(
+    exprs(x = , ... = ),
+    expr(dispatch_mdl_df(x, ..., .f = !!generic, .cols = unclass(x))),
+    env = env
+  )
+}
+
+#' @export
+tidy.mdl_df_conditional <- conditional_parts_method(tidy)
+#' @export
+glance.mdl_df_conditional <- conditional_parts_method(glance)
+#' @export
+coef.mdl_df_conditional <- conditional_parts_method(coef)
+
+#' @rawNamespace S3method(vec_ptype2, mdl_df_conditional.mdl_df_conditional, vec_ptype2_composite)
+#' @rawNamespace S3method(vec_cast, mdl_df_conditional.mdl_df_conditional, vec_cast_composite)
+NULL
+
+# ---- Conditional models ----
+# The models of each row of a conditional composite are combined into a
+# temporary model with a `model_conditional` fit, which forecasts its output
+# with the future values of its regressors supplied by their models.
+
+conditional_output_model <- function(x) {
+  x$models[[x$output]]
+}
+
+#' @export
+model_sum.model_conditional <- function(x) {
+  model_sum(conditional_output_model(x))
+}
+
+#' @export
+report.model_conditional <- function(object, ...) {
+  for(nm in names(object$models)) {
+    cat(sprintf("Model `%s`:\n", nm))
+    report(object$models[[nm]], ...)
+    cat("\n")
+  }
+  invisible(object)
+}
+
+#' @export
+forecast.model_conditional <- function(object, new_data, specials, ...) {
+  output <- conditional_output_model(object)
+  # The regressors of outputs forecast from sample paths are also simulated,
+  # so that each sample path uses its own path of the regressors.
+  times <- sim_times(output)
+  if(times > 0) return(forecast_from_paths(object, new_data, times, ...))
+  new_data <- supply_regressors(object, new_data, paths = FALSE, ...)
+  as_forecast_distribution(forecast(output, new_data = new_data, ...))
+}
+
+#' @export
+generate.model_conditional <- function(x, new_data, specials, ...) {
+  inputs <- supply_regressors(x, new_data, paths = TRUE, ...)
+  sim <- generate(conditional_output_model(x), new_data = inputs, ...)
+  # The supplied regressors aren't part of the results
+  sim[setdiff(names(sim), setdiff(names(inputs), names(new_data)))]
+}
+
+#' @export
+fitted.model_conditional <- function(object, ...) {
+  fitted_values(conditional_output_model(object), ...)
+}
+
+#' @export
+residuals.model_conditional <- function(object, type = "innovation", ...) {
+  residual_values(conditional_output_model(object), type = type, ...)
+}
+
+# Add the future values of the regressors used by a conditional model's output
+# to `new_data`, from the models supplying them (in order, so that the models of
+# a regressor's own regressors are used first). These are the simulated sample
+# paths of the models (`paths = TRUE`, for replicated `new_data`), or else the
+# means of their forecasts, with a warning that the forecasts of the output
+# don't include their uncertainty. Regressors in `new_data` are used as given,
+# and their models aren't used.
+supply_regressors <- function(object, new_data, paths, ...) {
+  given <- names(new_data)
+  parts <- graph_reach(object$depends, object$output, follow = function(var, part) !var %in% given)
+  parts <- setdiff(parts, object$output)
+  if(length(parts) == 0L) return(new_data)
+
+  # Innovations given in `new_data` are those of the output
+  innov <- new_data[[".innov"]]
+  new_data[[".innov"]] <- NULL
+  supplied <- character()
+  for(part in parts) {
+    model <- object$models[[part]]
+    vars <- setdiff(part_response(model), given)
+    new_data[vars] <- if(paths) {
+      sample_path_values(model, new_data, vars, ...)
+    } else {
+      mean_forecast_values(model, new_data, vars, ...)
+    }
+    supplied <- c(supplied, vars)
+  }
+  new_data[[".innov"]] <- innov
+
+  if(!paths) {
+    warn_regressor_means(part_response(conditional_output_model(object)), supplied)
+  }
+  new_data
+}
+
+# The values of `vars` in sample paths simulated from `model`, matched to the
+# rows of the replicated `new_data`.
+sample_path_values <- function(model, new_data, vars, ...) {
+  sim <- generate(model, new_data = new_data, ...)
+  key <- c(".rep", index_var(new_data))
+  pos <- vec_match(as_tibble(new_data)[key], as_tibble(sim)[key])
+  values <- if(".sim" %in% names(sim)) set_names(list(sim[[".sim"]]), vars) else as.list(sim)[vars]
+  lapply(values, vec_slice, pos)
+}
+
+# The means of the forecasts of `vars` from `model`.
+mean_forecast_values <- function(model, new_data, vars, ...) {
+  mu <- mean(as_forecast_distribution(forecast(model, new_data = new_data, ...)))
+  if(is.matrix(mu)) as.list(as.data.frame(mu))[vars] else set_names(list(mu), vars)
+}
+
+warn_regressor_means <- function(response, regressors) {
+  warn(c(
+    sprintf(
+      "Forecasts of %s use the mean forecasts of %s, so their distributions don't include the regressors' uncertainty.",
+      paste0("`", response, "`", collapse = ", "),
+      paste0("`", regressors, "`", collapse = ", ")
+    ),
+    i = "Forecast from sample paths to include it, for example by modifying the model with `bootstrap_iid()` or `simulate_iid()`."
+  ), class = "fabletools_warning_regressor_means",
+  response = response, regressors = regressors)
+}
+
+# Evaluate `expr`, combining the warnings about regressors forecast from their
+# means into a single warning (rather than one for every series and model).
+combine_regressor_warnings <- function(expr) {
+  found <- list()
+  out <- withCallingHandlers(expr, fabletools_warning_regressor_means = function(w) {
+    found[[length(found) + 1L]] <<- w
+    tryInvokeRestart("muffleWarning")
+  })
+  if(length(found) > 0L) {
+    warn_regressor_means(
+      unique(unlist(lapply(found, `[[`, "response"))),
+      unique(unlist(lapply(found, `[[`, "regressors")))
+    )
+  }
+  out
+}

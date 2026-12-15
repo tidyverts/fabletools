@@ -26,7 +26,7 @@ estimate_decomposition <- function(.data, .model){
     abort("Only modelling of additive decompositions is supported.")
   }
 
-  mdls <- map(specs, function(x) estimate(cmp, x))
+  mdls <- map(specs, function(x) check_single_model(estimate(cmp, x)))
 
   # The components modelled, with aliases (such as `season_adjust`) resolved
   # to the components they're made from
@@ -75,11 +75,11 @@ Please check that you have specified the decomposition models appropriately.")
 
   # Components are named after their response, unless named in the
   # specification. The decomposition is named after its method.
-  nms <- names2(specs)
-  nms[nms == ""] <- map_chr(mdl_resp[nms == ""], function(x) x[[1L]])
   dcmp_nm <- make.names(tolower(method))
   cols <- map(c(list(dcmp_fit), parts), as_model_col)
-  names(cols) <- make_unique_names(c(dcmp_nm, nms, names(mdls_default)))
+  names(cols) <- make_unique_names(c(
+    dcmp_nm, names(name_parts(mdls, names2(specs))), names(mdls_default)
+  ))
 
   new_composite(
     cols, "mdl_df_decomposition",
