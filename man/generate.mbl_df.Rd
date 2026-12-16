@@ -21,7 +21,10 @@
 \arguments{
 \item{x}{A mable.}
 
-\item{new_data}{The data to be generated (time index and exogenous regressors)}
+\item{new_data}{The data to be generated (time index and exogenous
+regressors). The future values of regressors can be distributions, which are
+drawn from for each path (the samples of sample distributions are drawn in
+order, keeping the sample paths of earlier forecasts).}
 
 \item{h}{The simulation horizon (can be used instead of \code{new_data} for regular
 time series with no exogenous regressors). This can be a number of steps, or

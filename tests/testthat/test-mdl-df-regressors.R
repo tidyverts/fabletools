@@ -63,7 +63,7 @@ test_that("regressors are forecast from their models", {
   # warning for all series
   expect_warning(
     fc <- forecast(fit, h = 3),
-    "use the mean forecasts of `x`", class = "fabletools_warning_regressor_means"
+    "use the means of `x`", class = "fabletools_warning_regressor_means"
   ) |> expect_no_warning(class = "fabletools_warning_regressor_means")
 
   manual <- forecast(fit$sys$x[[1]], h = 3)
@@ -77,6 +77,12 @@ test_that("regressors are forecast from their models", {
     distributional::variance(manual)
   )
 
+  # The forecasts of the regressors are part of the fable
+  expect_named(fc, c("key", ".model", "index", "value", ".mean", "x"))
+  fc_x <- forecast(fit$sys$x[[1]], h = 3)
+  expect_equal(mean(fc$x[fc$key == "a"]), mean(fc_x))
+  expect_equal(distributional::variance(fc$x[fc$key == "a"]), distributional::variance(fc_x))
+
   # Sample path forecasts include the uncertainty of the regressors
   sim <- mutate(fit, sys = simulate_iid(sys, times = 2000))
   set.seed(1)
@@ -87,6 +93,10 @@ test_that("regressors are forecast from their models", {
       distributional::variance(manual)[2:3]
   ))
   expect_equal(fc_sim$.mean, fc$.mean, tolerance = 0.02)
+  # With the sample paths of the regressors used by those of the response
+  expect_true(all(stats::family(fc_sim$x) == "sample"))
+  paths <- function(x) distributional::parameters(x)$x[[3]]
+  expect_gt(stats::cor(paths(fc_sim$value), paths(fc_sim$x)), 0.9)
 
   # As do specifications modified to forecast from sample paths
   fit_spec <- model(data, sys = simulate_iid(cbind(fable::TSLM(value ~ x), fable::RW(x)), times = 100))
@@ -99,9 +109,9 @@ test_that("regressors are forecast from their models", {
   fc_param <- forecast(mutate(fit_param, sys = simulate_iid(sys, times = 100)), h = 3)
   expect_false(anyNA(fc_param$.mean))
 
-  # generate() always simulates the regressors
+  # generate() always simulates the regressors, giving their sample paths
   gen <- generate(fit, h = 3, times = 3)
-  expect_named(gen, c("key", ".model", "index", ".rep", ".sim"))
+  expect_named(gen, c("key", ".model", "index", ".rep", ".sim", "x"))
   expect_equal(NROW(gen), 18)
 })
 
@@ -249,7 +259,7 @@ test_that("alternative models can share the models of their regressors", {
   expect_equal(unique(tidy(select(ens, ens))$.model), c("ens$sys$lm", "ens$sys$arima"))
   expect_warning(
     fc_ens <- forecast(select(ens, ens), h = 3),
-    "mean forecasts of `x`"
+    "means of `x`"
   )
   expect_equal(
     fc_ens$.mean,
@@ -285,10 +295,11 @@ test_that("alternative models can share the models of their regressors", {
   gen <- suppressWarnings(generate(boot, h = 3, times = 4))
   expect_equal(gen$.sim[gen$.model == "sys$a"], gen$.sim[gen$.model == "sys$b"])
 
-  # Results without models have the structure of the outputs' results
+  # Results without models have the structure of the outputs' results, but
+  # not the regressors forecast by their models
   expect_equal(
     names(forecast(fit[0, ], h = 3)),
-    names(fc)
+    setdiff(names(fc), "x")
   )
 })
 
@@ -363,4 +374,45 @@ test_that("models with forecast regressors with failed estimation", {
   fc <- suppressWarnings(forecast(fit, h = 2))
   expect_true(all(is.na(fc$.mean[fc$key == "b"])))
   expect_false(anyNA(fc$.mean[fc$key == "a"]))
+})
+
+test_that("regressors in new_data can be distributions", {
+  skip_if_not_installed("fable")
+
+  fit <- model(reg_data_tr, lm = fable::TSLM(value ~ x))
+  future <- tsibble::new_data(reg_data_tr, 3)
+  future$x <- distributional::dist_normal(c(5, 6, 7), 2)
+
+  # Parametric forecasts use the means of the distributions, with a warning
+  expect_warning(
+    fc <- forecast(fit, new_data = future),
+    "use the means of `x`", class = "fabletools_warning_regressor_means"
+  )
+  manual <- forecast(fit, new_data = dplyr::mutate(future, x = c(5, 6, 7)))
+  expect_equal(fc$value, manual$value)
+  expect_equal(fc$x, future$x)
+
+  # Sample paths are simulated from draws of the distributions
+  set.seed(1)
+  fc_sim <- expect_no_warning(forecast(mutate(fit, lm = simulate_iid(lm, times = 2000)), new_data = future))
+  expect_equal(fc_sim$.mean, manual$.mean, tolerance = 0.05)
+  expect_true(all(distributional::variance(fc_sim$value) > distributional::variance(manual$value)))
+  expect_equal(fc_sim$x, future$x)
+
+  # The samples of sample distributions are drawn in order, which keeps the
+  # sample paths of earlier forecasts
+  fc_x <- forecast(model(reg_data_tr, x = simulate_iid(fable::RW(x), times = 500)), h = 3)
+  future$x <- fc_x$x
+  fc_paths <- forecast(mutate(fit, lm = simulate_iid(lm, times = 500)), new_data = future)
+  paths <- function(x) distributional::parameters(x)$x[[3]]
+  expect_gt(stats::cor(paths(fc_paths$value), paths(fc_x$x)), 0.9)
+
+  # As are those of regressors of regressors forecast by a model data frame
+  fit_sys <- model(reg_data_tr, sys = cbind(fable::TSLM(value ~ x), fable::TSLM(x ~ z)))
+  future <- tsibble::new_data(reg_data_tr, 3)
+  future$z <- distributional::dist_normal(1, 1)
+  expect_warning(fc_sys <- forecast(fit_sys, new_data = future), "means of `z`, `x`|means of `x`, `z`")
+  expect_named(fc_sys, c(".model", "index", "value", ".mean", "z", "x"))
+  gen <- generate(fit_sys, new_data = future, times = 2)
+  expect_named(gen, c(".model", "index", ".rep", ".sim", "x"))
 })

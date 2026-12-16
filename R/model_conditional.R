@@ -294,16 +294,22 @@ forecast.model_conditional <- function(object, new_data, specials, ...) {
   # so that each sample path uses its own path of the regressors.
   times <- sim_times(output)
   if(times > 0) return(forecast_from_paths(object, new_data, times, ...))
-  new_data <- supply_regressors(object, new_data, paths = FALSE, ...)
-  as_forecast_distribution(forecast(output, new_data = new_data, ...))
+  inputs <- supply_regressors(object, new_data, paths = FALSE, ...)
+  fc <- as_forecast_distribution(forecast(output, new_data = inputs$new_data, ...))
+  with_forecast_regressors(fc, inputs$regressors)
 }
 
+# The sample paths of the output, with the sample paths of the regressors
+# supplied for them.
 #' @export
 generate.model_conditional <- function(x, new_data, specials, ...) {
   inputs <- supply_regressors(x, new_data, paths = TRUE, ...)
-  sim <- generate(conditional_output_model(x), new_data = inputs, ...)
-  # The supplied regressors aren't part of the results
-  sim[setdiff(names(sim), setdiff(names(inputs), names(new_data)))]
+  sim <- generate(conditional_output_model(x), new_data = inputs$new_data, ...)
+  if(length(inputs$regressors) == 0L) return(sim)
+  key <- c(".rep", index_var(new_data))
+  pos <- vec_match(as_tibble(sim)[key], as_tibble(new_data)[key])
+  sim[names(inputs$regressors)] <- lapply(inputs$regressors, vec_slice, pos)
+  sim
 }
 
 #' @export
@@ -323,33 +329,36 @@ residuals.model_conditional <- function(object, type = "innovation", ...) {
 # means of their forecasts, with a warning that the forecasts of the output
 # don't include their uncertainty. Regressors in `new_data` are used as given,
 # and their models aren't used.
+# Returns the `new_data` for the outputs, and the `regressors` supplied for the
+# results: their sample paths, or their forecast distributions.
 supply_regressors <- function(object, new_data, paths, ...) {
   given <- names(new_data)
   parts <- graph_reach(object$depends, object$outputs, follow = function(var, part) !var %in% given)
   parts <- setdiff(parts, object$outputs)
-  if(length(parts) == 0L) return(new_data)
+  if(length(parts) == 0L) return(list(new_data = new_data, regressors = list()))
 
   # Innovations given in `new_data` are those of the output
   innov <- new_data[[".innov"]]
   new_data[[".innov"]] <- NULL
-  supplied <- character()
+  regressors <- list()
   for(part in parts) {
     model <- object$models[[part]]
     vars <- setdiff(part_response(model), given)
-    new_data[vars] <- if(paths) {
-      sample_path_values(model, new_data, vars, ...)
+    if(paths) {
+      new_data[vars] <- regressors[vars] <- sample_path_values(model, new_data, vars, ...)
     } else {
-      mean_forecast_values(model, new_data, vars, ...)
+      fc <- as_forecast_distribution(forecast(model, new_data = new_data, ...))
+      new_data[vars] <- distribution_means(fc, vars)
+      regressors[vars] <- marginal_distributions(fc, vars)
     }
-    supplied <- c(supplied, vars)
   }
   new_data[[".innov"]] <- innov
 
   if(!paths) {
     response <- unique(unlist(lapply(conditional_output_models(object), part_response)))
-    warn_regressor_means(response, supplied)
+    warn_regressor_means(response, names(regressors))
   }
-  new_data
+  list(new_data = new_data, regressors = compact(regressors))
 }
 
 # The values of `vars` in sample paths simulated from `model`, matched to the
@@ -362,16 +371,97 @@ sample_path_values <- function(model, new_data, vars, ...) {
   lapply(values, vec_slice, pos)
 }
 
-# The means of the forecasts of `vars` from `model`.
-mean_forecast_values <- function(model, new_data, vars, ...) {
-  mu <- mean(as_forecast_distribution(forecast(model, new_data = new_data, ...)))
+# The means of the variables `vars` of forecast distribution `fc`.
+distribution_means <- function(fc, vars) {
+  mu <- mean(fc)
   if(is.matrix(mu)) as.list(as.data.frame(mu))[vars] else set_names(list(mu), vars)
+}
+
+# The distributions of the variables `vars` of forecast distribution `fc`. The
+# marginal distributions of multivariate normal distributions are found, while
+# those of other multivariate distributions are left out (as NULL).
+marginal_distributions <- function(fc, vars) {
+  mu <- mean(fc)
+  if(!is.matrix(mu)) return(set_names(list(fc), vars))
+  if(!all(stats::family(fc) == "mvnorm")) return(set_names(vector("list", length(vars)), vars))
+  sigma <- lapply(distributional::covariance(fc), diag)
+  sigma <- do.call(rbind, sigma)
+  colnames(mu) <- colnames(sigma) <- colnames(mu) %||% variate_names(fc)
+  set_names(lapply(vars, function(v) distributional::dist_normal(mu[, v], sqrt(sigma[, v]))), vars)
+}
+
+# ---- Regressors of forecasts ----
+# The future values of the regressors that a model's forecasts are conditional
+# on, and which aren't in `new_data` (such as those forecast by the models of a
+# model data frame), are attached to its forecast distribution. They are added
+# to the fable of the forecasts alongside the regressors in `new_data`.
+
+with_forecast_regressors <- function(fc, regressors) {
+  regressors <- c(forecast_regressors(fc), regressors)
+  attr(fc, "forecast_regressors") <- if(length(regressors) > 0L) regressors[!duplicated(names(regressors))]
+  fc
+}
+
+forecast_regressors <- function(fc) {
+  attr(fc, "forecast_regressors") %||% list()
+}
+
+# The regressors of several forecasts (or sample paths) which are the same for
+# all of them, for the results of their combination. A regressor supplied with
+# different values (such as from different models) is left out, as its values
+# in the results would be ambiguous.
+common_regressors <- function(regressors) {
+  regressors <- unlist(regressors, recursive = FALSE)
+  if(length(regressors) == 0L) return(list())
+  groups <- split(regressors, factor(names(regressors), unique(names(regressors))))
+  same <- map_lgl(groups, function(x) all(map_lgl(x[-1L], identical, x[[1L]])))
+  lapply(groups[same], `[[`, 1L)
+}
+
+# The regressors simulated alongside sample paths `sim`, which aren't the
+# columns of `new_data` or of the results.
+sim_regressors <- function(sim, new_data, resp_vars = character()) {
+  if(!is.data.frame(sim)) return(list())
+  as.list(sim)[setdiff(names(sim), c(names(new_data), ".rep", ".innov", ".sim", resp_vars))]
+}
+
+# Future values of regressors in `new_data` can be distributions, which are
+# drawn from for each sample path of the replicated `new_data` (`.rep`). The
+# samples of sample distributions are drawn in order for each sample path, so
+# that the paths of the regressors are kept when using the sample paths of
+# earlier forecasts.
+draw_regressors <- function(new_data) {
+  is_dist <- map_lgl(new_data, inherits, "distribution")
+  if(!any(is_dist)) return(new_data)
+  path <- vec_group_id(new_data[[".rep"]] %||% rep(1L, NROW(new_data)))
+  new_data[is_dist] <- lapply(new_data[is_dist], function(x) {
+    out <- numeric(length(x))
+    is_sample <- stats::family(x) == "sample"
+    if(any(is_sample)) {
+      samples <- distributional::parameters(x[is_sample])$x
+      out[is_sample] <- map2_dbl(samples, path[is_sample], function(s, i) s[(i - 1L) %% length(s) + 1L])
+    }
+    if(any(!is_sample)) out[!is_sample] <- unlist(distributional::generate(x[!is_sample], 1L))
+    out
+  })
+  new_data
+}
+
+# Parametric forecasts use the means of the distributions of regressors given
+# in `new_data` (for forecasts of `resp_vars`), with a warning that the
+# forecasts don't include their uncertainty.
+regressor_means <- function(new_data, resp_vars) {
+  is_dist <- map_lgl(new_data, inherits, "distribution") & !names(new_data) %in% resp_vars
+  if(!any(is_dist)) return(new_data)
+  new_data[is_dist] <- lapply(new_data[is_dist], mean)
+  warn_regressor_means(resp_vars, names(new_data)[is_dist])
+  new_data
 }
 
 warn_regressor_means <- function(response, regressors) {
   warn(c(
     sprintf(
-      "Forecasts of %s use the mean forecasts of %s, so their distributions don't include the regressors' uncertainty.",
+      "Forecasts of %s use the means of %s, so their distributions don't include the regressors' uncertainty.",
       paste0("`", response, "`", collapse = ", "),
       paste0("`", regressors, "`", collapse = ", ")
     ),

@@ -15,6 +15,13 @@
 #' 
 #' @param object The time series model used to produce the forecasts
 #' @param new_data A `tsibble` containing future information used to forecast.
+#' The future values of regressors can be distributions (such as the forecasts
+#' of a regressor from an earlier fable). Models forecast from sample paths
+#' (such as those modified by [simulate_iid()] or [bootstrap_iid()]) simulate
+#' each path from a draw of the distributions, drawing the samples of sample
+#' distributions in order so that the sample paths of earlier forecasts are
+#' kept. Other models are forecast from the means of the distributions, with a
+#' warning that their forecasts don't include the regressors' uncertainty.
 #' @param h The forecast horizon (can be used instead of `new_data` for regular
 #' time series with no exogenous regressors). This can be a number of steps, or
 #' text such as `"1 year"` for the number of steps covering that calendar
@@ -46,6 +53,9 @@
 #'   `point_forecast` argument.
 #' - All columns in `new_data`, excluding those whose names conflict with the
 #'   above.
+#' - The forecasts of regressors that aren't in `new_data`, which were forecast
+#'   by the models of a [model data frame][model_data_frame] (see "Forecasting
+#'   regressors" there).
 #'   
 #' @examplesIf requireNamespace("fable", quietly = TRUE) && requireNamespace("tsibbledata", quietly = TRUE) && requireNamespace("urca", quietly = TRUE)
 #' library(fable)
@@ -218,7 +228,12 @@ unnest_fable <- function(x, col, key, response, point_forecast) {
       ), call = NULL)
     }
     variate_names(fc) <- response
+    # The regressors that the forecasts are conditional on, which aren't given
+    regressors <- forecast_regressors(fc)
+    regressors <- regressors[setdiff(names(regressors), names(new_data))]
+    attr(fc, "forecast_regressors") <- NULL
     new_data[[dist_col]] <- fc
+    new_data[names(regressors)] <- regressors
     new_data[unique(c(index_var(new_data), dist_col, names(new_data)))]
   })
   x[["new_data"]] <- NULL
@@ -285,6 +300,9 @@ forecast.mdl_ts <- function(object, new_data = NULL, h = NULL,
   setup <- forecast_mdl_ts_setup(object, new_data, h)
   if(!is.null(setup$empty_fc)) return(setup$empty_fc)
   new_data <- setup$new_data
+  # The regressors of composites are given to (and summarised by) their models,
+  # which can forecast from sample paths of them.
+  if(!is_composite_fit(object$fit)) new_data <- regressor_means(new_data, setup$resp_vars)
 
   # Compute specials with new_data
   object$model$stage <- "forecast"
@@ -301,6 +319,7 @@ Does your model require extra variables to produce forecasts?", e$message))
   object$model$remove_data()
   object$model$stage <- NULL
   fc <- forecast(object$fit, new_data, specials = specials, times = times, ...)
+  regressors <- forecast_regressors(fc)
 
   # Back-transform forecast distributions
   bt <- map(object$transformation, function(x){
@@ -343,7 +362,7 @@ Does your model require extra variables to produce forecasts?", e$message))
     }
   }
 
-  forecast_mdl_ts_finalise(fc, setup$resp_vars)
+  forecast_mdl_ts_finalise(with_forecast_regressors(fc, regressors), setup$resp_vars)
 }
 
 #' @export
@@ -359,20 +378,22 @@ forecast.mdl_ts_sim <- function(object, new_data = NULL, h = NULL,
   dots <- list2(...)
   dots$times <- NULL
   sim <- exec(generate, object, new_data, times = object%@%"times", !!!dots)
-  forecast_from_generate(sim, resp_vars)
+  forecast_from_generate(sim, resp_vars, new_data)
 }
 
 # The forecast distribution of generate()'s simulated paths, split by date
-# into a dist_sample distribution.
-forecast_from_generate <- function(sim, resp_vars) {
-  fc_idx <- sim[[index_var(sim)]]
+# into a dist_sample distribution, with those of the regressors simulated for
+# them (that aren't in `new_data`).
+forecast_from_generate <- function(sim, resp_vars, new_data = NULL) {
   fc <- if (length(resp_vars) > 1) {
     do.call(cbind, sim[resp_vars])
   } else {
     sim[[".sim"]]
   }
-  fc <- distributional::dist_sample(vctrs::vec_split(fc, fc_idx)$val)
-
+  fc <- with_forecast_regressors(
+    paths_distribution(fc, sim),
+    lapply(sim_regressors(sim, new_data, resp_vars), paths_distribution, sim)
+  )
   forecast_mdl_ts_finalise(fc, resp_vars)
 }
 

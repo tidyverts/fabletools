@@ -154,6 +154,15 @@ model_col_response <- function(x){
 #'   regressors, with a warning that their forecast distributions don't include
 #'   the regressors' uncertainty.
 #'
+#' The forecasts of the regressors are added to the fable as distributions,
+#' like regressors given in `new_data`: the forecast distributions of their
+#' models, or the sample distributions of the paths of the regressors used by
+#' the sample paths of the response (matched by position). The results of
+#' [generate()] include the sample paths of the regressors. A combination of
+#' outputs includes a regressor only if its outputs use the same forecasts (or
+#' paths) of it. Regressors given in `new_data` can also be distributions, such
+#' as the forecasts of regressors from an earlier fable (see [forecast()]).
+#'
 #' Bootstrapping the model data frame jointly with [bootstrap_iid()] keeps the
 #' correlation between the residuals of the response and its regressors, and
 #' outputs sharing a model of their regressors are simulated from the same

@@ -11,7 +11,10 @@
 #' simulated paths.
 #' 
 #' @param x A mable.
-#' @param new_data The data to be generated (time index and exogenous regressors)
+#' @param new_data The data to be generated (time index and exogenous
+#' regressors). The future values of regressors can be distributions, which are
+#' drawn from for each path (the samples of sample distributions are drawn in
+#' order, keeping the sample paths of earlier forecasts).
 #' @param h The simulation horizon (can be used instead of `new_data` for regular
 #' time series with no exogenous regressors). This can be a number of steps, or
 #' text such as `"1 year"` for the number of steps covering that calendar
@@ -144,7 +147,7 @@ generate_mdl_ts_setup <- function(x, new_data, h, times, seed) {
   # Reseed lag()'s short term memory and trend()'s origin from this fit.
   restore_model_state(x)
 
-  new_data <- replicate_new_data(new_data, times)
+  new_data <- draw_regressors(replicate_new_data(new_data, times))
 
   list(new_data = new_data, RNGstate = RNGstate)
 }
@@ -175,7 +178,9 @@ Does your model require extra variables to produce simulations?", e$message))
   }
 
   .sim <- generate(x[["fit"]], new_data = new_data, specials = specials, ...)
+  # The paths of regressors simulated by composites aren't back-transformed
   .sim_cols <- setdiff(names(.sim), names(new_data))
+  if (is_composite_fit(x[["fit"]])) .sim_cols <- intersect(.sim_cols, ".sim")
 
   # TODO: Breaking change, .sim should be response variable name
   # For now, only do this with multivariate models but this change will be made for v1.0.0

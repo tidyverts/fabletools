@@ -375,29 +375,37 @@ combination_terms <- function(models) {
   }), recursive = FALSE)
 }
 
-# The forecast distributions of the terms of model `m`.
+# The forecast distributions of the terms of model `m`, with the forecast
+# distributions of the regressors they are conditional on.
 term_forecasts <- function(m, new_data, ...) {
   if(!is_output_group(m)) {
-    return(list(as_forecast_distribution(forecast(m, new_data = new_data, ...))))
+    fc <- as_forecast_distribution(forecast(m, new_data = new_data, ...))
+    return(list(dists = list(fc), regressors = forecast_regressors(fc)))
   }
-  new_data <- supply_regressors(m[["fit"]], new_data, paths = FALSE, ...)
-  lapply(conditional_output_models(m[["fit"]]), function(o) {
-    as_forecast_distribution(forecast(o, new_data = new_data, ...))
+  inputs <- supply_regressors(m[["fit"]], new_data, paths = FALSE, ...)
+  dists <- lapply(conditional_output_models(m[["fit"]]), function(o) {
+    as_forecast_distribution(forecast(o, new_data = inputs$new_data, ...))
   })
+  list(dists = dists, regressors = inputs$regressors)
 }
 
 # The simulated values of the terms of model `m`, whose outputs are simulated
-# from the same sample paths of their regressors. Bootstrapped models draw the
-# same time points for each of their models (see `bootstrap_combination()`).
+# from the same sample paths of their regressors, with the sample paths of
+# those regressors. Bootstrapped models draw the same time points for each of
+# their models (see `bootstrap_combination()`).
 term_sims <- function(m, new_data, ...) {
-  if(!is_output_group(m)) return(list(sim_values(generate(m, new_data = new_data, ...))))
+  if(!is_output_group(m)) {
+    sim <- generate(m, new_data = new_data, ...)
+    return(list(sims = list(sim_values(sim)), regressors = sim_regressors(sim, new_data)))
+  }
   if(inherits(m, c("mdl_bootstrap_iid", "mdl_bootstrap_block"))) {
     m <- bootstrap_combination(m, new_data, block_size = m%@%"block_size")
   }
   inputs <- supply_regressors(m[["fit"]], new_data, paths = TRUE, ...)
-  lapply(conditional_output_models(m[["fit"]]), function(o) {
-    sim_values(generate(o, new_data = inputs, ...))
+  sims <- lapply(conditional_output_models(m[["fit"]]), function(o) {
+    sim_values(generate(o, new_data = inputs$new_data, ...))
   })
+  list(sims = sims, regressors = inputs$regressors)
 }
 
 sim_values <- function(x) {
@@ -456,10 +464,19 @@ sim_times <- function(m) {
 
 # The forecast distribution of a composite's fit from `n_paths` simulated
 # sample paths, as forecast distributions can't be combined with sample paths.
+# The sample paths of the regressors they are conditional on are also kept.
 # (The deprecated `times` argument of forecast() can be in `...`.)
 forecast_from_paths <- function(object, new_data, n_paths, ...) {
-  sim <- generate(object, new_data = replicate_new_data(new_data, n_paths), ...)
-  distributional::dist_sample(vctrs::vec_split(sim[[".sim"]], sim[[index_var(sim)]])$val)
+  sim <- generate(object, new_data = draw_regressors(replicate_new_data(new_data, n_paths)), ...)
+  with_forecast_regressors(
+    paths_distribution(sim[[".sim"]], sim),
+    lapply(sim_regressors(sim, new_data), paths_distribution, sim)
+  )
+}
+
+# The sample distribution of the values `x` of sample paths `sim` at each time.
+paths_distribution <- function(x, sim) {
+  distributional::dist_sample(vctrs::vec_split(x, sim[[index_var(sim)]])$val)
 }
 
 #' @importFrom stats var
@@ -473,7 +490,9 @@ forecast.model_combination <- function(object, new_data, specials, ...) {
   times <- map_dbl(models, sim_times)
   if(any(times > 0)) return(forecast_from_paths(object, new_data, max(times), ...))
 
-  dists <- unlist(map(models, term_forecasts, new_data = new_data, ...), recursive = FALSE)
+  terms <- map(models, term_forecasts, new_data = new_data, ...)
+  dists <- unlist(map(terms, `[[`, "dists"), recursive = FALSE)
+  regressors <- common_regressors(map(terms, `[[`, "regressors"))
   
   is_normal <- map_lgl(dists, function(x) !anyNA(x) && all(stats::family(x) == "normal"))
   
@@ -501,13 +520,14 @@ forecast.model_combination <- function(object, new_data, specials, ...) {
       as.numeric(ws %*% fc_cor %*% ws)
     })
     
-    distributional::dist_normal(mu, sqrt(pmax(sigma2, 0)))
+    fc <- distributional::dist_normal(mu, sqrt(pmax(sigma2, 0)))
   } else {
     pt_means <- map(dists, mean)
     h <- length(pt_means[[1]])
     mu <- map_dbl(seq_len(h), function(t) sum(weights * map_dbl(pt_means, `[`, t)))
-    distributional::dist_degenerate(mu)
+    fc <- distributional::dist_degenerate(mu)
   }
+  with_forecast_regressors(fc, regressors)
 }
 
 #' @export
@@ -518,7 +538,10 @@ generate.model_combination <- function(x, new_data, specials, ...) {
       "i" = "Each model of the combination is simulated with its own innovations."
     ))
   }
-  sims <- unlist(map(x$models, term_sims, new_data = new_data, ...), recursive = FALSE)
+  terms <- map(x$models, term_sims, new_data = new_data, ...)
+  sims <- unlist(map(terms, `[[`, "sims"), recursive = FALSE)
+  regressors <- common_regressors(map(terms, `[[`, "regressors"))
+  new_data[names(regressors)] <- regressors
   new_data[[".sim"]] <- Reduce(`+`, map2(sims, x$weights, `*`))
   new_data
 }

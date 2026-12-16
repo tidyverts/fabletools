@@ -27,7 +27,14 @@
 \arguments{
 \item{object}{The time series model used to produce the forecasts}
 
-\item{new_data}{A \code{tsibble} containing future information used to forecast.}
+\item{new_data}{A \code{tsibble} containing future information used to forecast.
+The future values of regressors can be distributions (such as the forecasts
+of a regressor from an earlier fable). Models forecast from sample paths
+(such as those modified by \code{\link[=simulate_iid]{simulate_iid()}} or \code{\link[=bootstrap_iid]{bootstrap_iid()}}) simulate
+each path from a draw of the distributions, drawing the samples of sample
+distributions in order so that the sample paths of earlier forecasts are
+kept. Other models are forecast from the means of the distributions, with a
+warning that their forecasts don't include the regressors' uncertainty.}
 
 \item{h}{The forecast horizon (can be used instead of \code{new_data} for regular
 time series with no exogenous regressors). This can be a number of steps, or
@@ -66,6 +73,9 @@ it will be named \code{.distribution}.
 \code{point_forecast} argument.
 \item All columns in \code{new_data}, excluding those whose names conflict with the
 above.
+\item The forecasts of regressors that aren't in \code{new_data}, which were forecast
+by the models of a \link[=model_data_frame]{model data frame} (see "Forecasting
+regressors" there).
 }
 }
 \description{
