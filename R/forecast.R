@@ -231,6 +231,11 @@ unnest_fable <- function(x, col, key, response, point_forecast) {
     # The regressors that the forecasts are conditional on, which aren't given
     regressors <- forecast_regressors(fc)
     regressors <- regressors[setdiff(names(regressors), names(new_data))]
+    # Named like the forecasts, whether from a model or from sample paths
+    regressors <- imap(regressors, function(r, nm) {
+      if(inherits(r, "distribution")) variate_names(r) <- nm
+      r
+    })
     attr(fc, "forecast_regressors") <- NULL
     new_data[[dist_col]] <- fc
     new_data[names(regressors)] <- regressors

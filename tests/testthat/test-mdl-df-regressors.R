@@ -95,6 +95,9 @@ test_that("regressors are forecast from their models", {
   expect_equal(fc_sim$.mean, fc$.mean, tolerance = 0.02)
   # With the sample paths of the regressors used by those of the response
   expect_true(all(stats::family(fc_sim$x) == "sample"))
+  # Named like the parametric forecasts of the regressor, so they can be combined
+  expect_equal(dimnames(fc_sim$x), dimnames(fc$x))
+  expect_no_error(vctrs::vec_c(fc$x, fc_sim$x))
   paths <- function(x) distributional::parameters(x)$x[[3]]
   expect_gt(stats::cor(paths(fc_sim$value), paths(fc_sim$x)), 0.9)
 
