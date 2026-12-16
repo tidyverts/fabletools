@@ -22,6 +22,8 @@
 #' distributions in order so that the sample paths of earlier forecasts are
 #' kept. Other models are forecast from the means of the distributions, with a
 #' warning that their forecasts don't include the regressors' uncertainty.
+#' A fable of a single model can be given, such as the forecasts of a
+#' regressor: its model column and point forecasts are dropped.
 #' @param h The forecast horizon (can be used instead of `new_data` for regular
 #' time series with no exogenous regressors). This can be a number of steps, or
 #' text such as `"1 year"` for the number of steps covering that calendar
@@ -107,6 +109,7 @@
 #' @export
 forecast.mbl_df <- function(object, new_data = NULL, h = NULL, 
                             point_forecast = list(.mean = mean), ...){
+  new_data <- fable_new_data(new_data)
   h <- check_horizon(new_data, h)
   check_reserved_names(object, new_data, key = ".model")
   dots <- list2(...)
@@ -148,6 +151,30 @@ forecast.mbl_df <- function(object, new_data = NULL, h = NULL,
     .unnest = function(x, col, key) unnest_fable(x, col, key, response, point_forecast),
     .new_data = new_data
   )))
+}
+
+# The future values in a fable given as `new_data` (such as the forecasts of a
+# regressor), without its model column and point forecasts. Its forecasts of
+# the response being forecast are replaced by the new forecasts.
+fable_new_data <- function(new_data, call = caller_env()) {
+  if (!is_fable(new_data)) return(new_data)
+  mdl_cn <- new_data %@% "model_cn"
+  models <- unique(new_data[[mdl_cn]])
+  if (length(models) > 1) {
+    abort(c(
+      "The fable given as `new_data` must contain the forecasts of only one model.",
+      i = sprintf("It has forecasts from %d models, so filter `%s` to the one to use.", length(models), mdl_cn)
+    ), call = call)
+  }
+  idx <- index_var(new_data)
+  key <- setdiff(key_vars(new_data), mdl_cn)
+  # Point forecasts are named with a leading `.` (such as `.mean`)
+  drop <- c(mdl_cn, grep("^\\.", names(new_data), value = TRUE))
+  keep <- union(c(idx, key), setdiff(names(new_data), drop))
+  build_tsibble(
+    as_tibble(new_data)[keep], key = !!key, index = !!idx,
+    interval = interval(new_data), validate = FALSE
+  )
 }
 
 # Bind the future time points of each series for horizon `h` as its

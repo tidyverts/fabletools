@@ -34,7 +34,9 @@ of a regressor from an earlier fable). Models forecast from sample paths
 each path from a draw of the distributions, drawing the samples of sample
 distributions in order so that the sample paths of earlier forecasts are
 kept. Other models are forecast from the means of the distributions, with a
-warning that their forecasts don't include the regressors' uncertainty.}
+warning that their forecasts don't include the regressors' uncertainty.
+A fable of a single model can be given, such as the forecasts of a
+regressor: its model column and point forecasts are dropped.}
 
 \item{h}{The forecast horizon (can be used instead of \code{new_data} for regular
 time series with no exogenous regressors). This can be a number of steps, or

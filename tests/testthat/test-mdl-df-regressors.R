@@ -419,3 +419,27 @@ test_that("regressors in new_data can be distributions", {
   gen <- generate(fit_sys, new_data = future, times = 2)
   expect_named(gen, c(".model", "index", ".rep", ".sim", "x"))
 })
+
+test_that("fables of regressor forecasts can be given as new_data", {
+  skip_if_not_installed("fable")
+
+  fit_x <- model(reg_data_tr, x = fable::RW(x), naive = fable::NAIVE(x))
+  fc_x <- forecast(fit_x, h = 3)
+  fit <- model(reg_data_tr, lm = fable::TSLM(value ~ x))
+
+  # The fable's forecasts are used as the regressor, as if given by name
+  fc_rw <- dplyr::filter(fc_x, .model == "x")
+  expect_warning(fc <- forecast(fit, new_data = fc_rw), class = "fabletools_warning_regressor_means")
+  expected <- suppressWarnings(forecast(fit, new_data = dplyr::mutate(tsibble::new_data(reg_data_tr, 3), x = fc_rw$x)))
+  expect_equal(fc, expected)
+  expect_named(fc, c(".model", "index", "value", ".mean", "x"))
+
+  # Sample paths in the fable are kept
+  sim <- mutate(fit, lm = simulate_iid(lm, times = 200))
+  fc_paths <- forecast(mutate(fit_x, x = simulate_iid(x, times = 200)), h = 3)
+  fc_sim <- forecast(sim, new_data = dplyr::filter(fc_paths, .model == "x"))
+  expect_equal(distributional::parameters(fc_sim$x)$x, distributional::parameters(fc_paths$x[1:3])$x)
+
+  # Forecasts from several models are ambiguous
+  expect_error(forecast(fit, new_data = fc_x), "only one model")
+})

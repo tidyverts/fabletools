@@ -66,7 +66,8 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   the forecasts of a regressor from an earlier fable). Forecasts from sample
   paths simulate each path from a draw of the distributions (keeping the paths
   of sample distributions), while other forecasts use their means, with a
-  warning.
+  warning. A fable of one model's forecasts can be given as `new_data`
+  directly.
 * Added `bootstrap_iid()`, `bootstrap_block()`, and `simulate_iid()`, which
   wrap a fitted model (via `mutate()`) so that `forecast()`/`generate()`
   produce forecasts from bootstrapped or simulated sample paths instead of
