@@ -149,6 +149,16 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   units, rather than `default_time_units()`, which measures sub-daily
   intervals in seconds. fable's models have their own copies of these
   specials, and so are unaffected.
+* Parallel processing now uses mirai: after starting workers with
+  `mirai::daemons()`, models are estimated in parallel by `model()`, as are
+  the other computations on the models of a mable (such as `forecast()`,
+  `generate()`, `fitted()` and `residuals()`). Warnings, messages, errors and
+  progress (with progressr) from the workers are relayed, and random results
+  are reproducible from `set.seed()` whatever the number of workers. The
+  compute profile and the number of models in each parallel task can be set
+  with the `fabletools.compute` and `fabletools.chunk_size` options.
+* Fewer data are sent to parallel workers, as the function applied to each
+  model no longer carries all of the models (or data) with it.
 
 ## Bug fixes
 
@@ -390,6 +400,12 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   earlier (with the `mdl_df`, `fbl_ts` and `mdl_defn` classes) are upgraded to
   the new classes when they are used, so they keep working with all methods.
   `is_fable()` also recognises fables with only the `fbl_ts` class.
+* Parallel processing with a `future::plan()` is deprecated in favour of
+  `mirai::daemons()` (for example, `plan(multisession, workers = 4)` becomes
+  `mirai::daemons(4)`). It keeps working, and is used when mirai workers
+  haven't been started. Random results computed in parallel with mirai come
+  from random number streams made by fabletools for each series, so they
+  differ from those computed with future.
 
 # fabletools 0.8.0
 

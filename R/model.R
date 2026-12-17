@@ -24,10 +24,40 @@ model <- function(.data, ...){
 #' 
 #' @section Parallel:
 #' 
-#' It is possible to estimate models in parallel using the
-#' [future](https://cran.r-project.org/package=future) package. By specifying a
-#' [`future::plan()`] before estimating the models, they will be computed 
-#' according to that plan.
+#' Models can be estimated in parallel with the
+#' [mirai](https://cran.r-project.org/package=mirai) package. Start parallel
+#' workers with `mirai::daemons()` (for example, `mirai::daemons(4)`), and the
+#' models for each series are then estimated in parallel. The same applies to
+#' other computations on the models of a mable, such as [forecast()],
+#' [generate()], [fitted()] and [residuals()]. Use `mirai::daemons(0)` to stop
+#' the workers and compute sequentially again. Workers can also be started on
+#' other machines; see `mirai::daemons()`.
+#' 
+#' Results computed in parallel are reproducible from [set.seed()], whatever
+#' the number of workers: each series is given its own random number stream
+#' (any `seed` given to `mirai::daemons()` is not used). These streams differ
+#' from those used sequentially, so random results (such as sample paths from
+#' [generate()]) differ between parallel and sequential computation.
+#' 
+#' Warnings and messages from the workers are shown once their results are
+#' returned. Printed output (such as tracing) from models is only shown if the
+#' workers are started with `mirai::daemons(output = TRUE)`.
+#' 
+#' Options:
+#' 
+#' * `fabletools.compute`: the mirai compute profile to use (the `.compute`
+#'   argument of `mirai::daemons()`). The default profile is used if not set.
+#' * `fabletools.chunk_size`: the number of models computed in each parallel
+#'   task. By default the work is split into four tasks per worker.
+#' 
+#' Parallel processing with [future](https://cran.r-project.org/package=future)
+#' (by setting a [`future::plan()`]) is `r lifecycle::badge("deprecated")`, and
+#' is only used when mirai workers have not been started.
+#' 
+#' Workers load the installed versions of fabletools and model packages (such
+#' as fable). Packages used in a model's formula are loaded as needed, and
+#' objects from the global environment used in a formula are sent with the
+#' model.
 #' 
 #' @section Progress:
 #' 

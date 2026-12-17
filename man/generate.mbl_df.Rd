@@ -53,6 +53,46 @@ resampled from the model's residuals for models modified with
 \code{.innov} column, those values will be treated as innovations for the
 simulated paths.
 }
+\section{Parallel}{
+
+
+Models can be estimated in parallel with the
+\href{https://cran.r-project.org/package=mirai}{mirai} package. Start parallel
+workers with \code{mirai::daemons()} (for example, \code{mirai::daemons(4)}), and the
+models for each series are then estimated in parallel. The same applies to
+other computations on the models of a mable, such as \code{\link[=forecast]{forecast()}},
+\code{\link[=generate]{generate()}}, \code{\link[=fitted]{fitted()}} and \code{\link[=residuals]{residuals()}}. Use \code{mirai::daemons(0)} to stop
+the workers and compute sequentially again. Workers can also be started on
+other machines; see \code{mirai::daemons()}.
+
+Results computed in parallel are reproducible from \code{\link[=set.seed]{set.seed()}}, whatever
+the number of workers: each series is given its own random number stream
+(any \code{seed} given to \code{mirai::daemons()} is not used). These streams differ
+from those used sequentially, so random results (such as sample paths from
+\code{\link[=generate]{generate()}}) differ between parallel and sequential computation.
+
+Warnings and messages from the workers are shown once their results are
+returned. Printed output (such as tracing) from models is only shown if the
+workers are started with \code{mirai::daemons(output = TRUE)}.
+
+Options:
+\itemize{
+\item \code{fabletools.compute}: the mirai compute profile to use (the \code{.compute}
+argument of \code{mirai::daemons()}). The default profile is used if not set.
+\item \code{fabletools.chunk_size}: the number of models computed in each parallel
+task. By default the work is split into four tasks per worker.
+}
+
+Parallel processing with \href{https://cran.r-project.org/package=future}{future}
+(by setting a \code{\link[future:plan]{future::plan()}}) is \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}}, and
+is only used when mirai workers have not been started.
+
+Workers load the installed versions of fabletools and model packages (such
+as fable). Packages used in a model's formula are loaded as needed, and
+objects from the global environment used in a formula are sent with the
+model.
+}
+
 \examples{
 \dontshow{if (requireNamespace("fable", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 library(fable)

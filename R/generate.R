@@ -23,6 +23,8 @@
 #' @param seed `r lifecycle::badge('deprecated')` Call [set.seed()] before `generate()` instead.
 #' @param ... Additional arguments for individual simulation methods.
 #' 
+#' @inheritSection model Parallel
+#' 
 #' @examplesIf requireNamespace("fable", quietly = TRUE)
 #' library(fable)
 #' library(dplyr)

@@ -59,6 +59,8 @@
 #'   by the models of a [model data frame][model_data_frame] (see "Forecasting
 #'   regressors" there).
 #'   
+#' @inheritSection model Parallel
+#' 
 #' @examplesIf requireNamespace("fable", quietly = TRUE) && requireNamespace("tsibbledata", quietly = TRUE) && requireNamespace("urca", quietly = TRUE)
 #' library(fable)
 #' library(tsibble)
