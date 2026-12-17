@@ -234,7 +234,7 @@ dispatch_mdl_lst <- function(x, ..., .f, .new_data = NULL) {
   if (!is.null(.new_data)) {
     args$new_data <- .new_data
   }
-  exec(mapply_maybe_parallel, .f, !!!args, MoreArgs = list2(...))
+  exec(par_mapply, .f, !!!args, MoreArgs = list2(...))
 }
 
 dispatch_mdl_lst_modify <- function(x, ..., .f, .new_data = NULL) {

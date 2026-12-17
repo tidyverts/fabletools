@@ -48,7 +48,8 @@ Imports:
     vctrs (>= 0.3.0),
     distributional (>= 0.6.0),
     progressr,
-    lifecycle (>= 1.0.0),
+    parallel,
+    lifecycle (>= 1.0.2),
     ggdist,
     scales,
     cli
@@ -58,6 +59,7 @@ Suggests:
     fable (>= 0.2.0),
     future,
     future.apply,
+    mirai (>= 2.6.0),
     knitr,
     pillar (>= 1.0.1),
     feasts (>= 0.1.2),

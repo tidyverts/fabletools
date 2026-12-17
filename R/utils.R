@@ -300,41 +300,6 @@ flatten_with_names <- function (x, sep = "_") {
   flatten(unname(map(x, flatten_with_names, sep = sep)))
 }
 
-# Use future-based parallelism only when the future package is loaded and a
-# non-sequential plan is active, regardless of whether future is attached
-# (#363). This keeps the default sequential code path (and RNG) unchanged when
-# future is merely attached under a sequential plan (#420).
-use_future <- function() {
-  isNamespaceLoaded("future") && !inherits(future::plan(), "sequential")
-}
-
-mapply_maybe_parallel <- function (.f, ..., MoreArgs = list(), SIMPLIFY = FALSE) {
-  p <- progressr::progressor(length(..1))
-  .fp <- function(...) {
-    p()
-    .f(...)
-  }
-  if(use_future()){
-    check_installed("future.apply")
-    future.apply::future_mapply(
-      FUN = .fp,
-      ...,
-      MoreArgs = MoreArgs,
-      SIMPLIFY = SIMPLIFY,
-      future.globals = FALSE,
-      future.seed = TRUE
-    )
-  }
-  else{
-    mapply(
-      FUN = .fp,
-      ...,
-      MoreArgs = MoreArgs,
-      SIMPLIFY = SIMPLIFY
-    )
-  }
-}
-
 mable_apply <- function (.data, .f, ..., names_to = ".model") {
   mv <- mable_vars(.data)
   kv <- key_vars(.data)
@@ -342,7 +307,7 @@ mable_apply <- function (.data, .f, ..., names_to = ".model") {
   # Compute .f for all models in mable
   result <- lapply(
     as_tibble(.data)[mv],
-    mapply_maybe_parallel,
+    par_mapply,
     .f = .f,
     .data, 
     MoreArgs = dots_list(...)
