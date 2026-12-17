@@ -96,48 +96,24 @@ Check that specified model(s) are model definitions.", nm[which(!is_mdl)[1]]))
   data_cols <- names(.data)
   .data <- nest_keys(.data, "lst_data")
   
-  if(.safely){
-    estimate <- function(dt, mdl){
-      out <- safely(fabletools::estimate)(dt, mdl)
-      if(is.null(out$result)){
-        f <- quo(!!mdl$formula)
-        f <- set_env(f, mdl$env)
-        out$result <- fabletools::estimate(dt, null_model(!!f))
-      }
-      out
-    }
-  }
-  
-  estimate_progress <- function(dt, mdl){
-    out <- estimate(dt, mdl)
-    p()
-    out
-  }
-  
-  if(use_future()){
-    check_installed("future.apply")
+  # Global variables used by the formulas aren't available to parallel
+  # workers, so they are kept with each model definition (#412).
+  if(num_key > 0 && parallel_backend() != "sequential"){
     models <- map(models, snapshot_model_globals, data_cols = data_cols)
-    eval_models <- function(models, lst_data){
-      out <- future.apply::future_mapply(
-        rep(lst_data, length(models)),
-        rep(models, each = length(lst_data)),
-        FUN = estimate_progress,
-        SIMPLIFY = FALSE,
-        future.globals = FALSE,
-        future.seed = TRUE
-      )
-      unname(split(out, rep(seq_len(num_mdl), each = num_key)))
-    }
-  }
-  else{
-    eval_models <- function(models, lst_data){
-      map(models, function(model){
-        map(lst_data, estimate_progress, model)
-      })
-    }
   }
   
-  fits <- eval_models(models, .data[["lst_data"]])
+  # Each model definition is estimated for each series, in a single (possibly
+  # parallel) map over both.
+  lst_data <- .data[["lst_data"]]
+  fits <- par_mapply(
+    estimate_series,
+    rep(lst_data, num_mdl),
+    rep(models, each = num_key),
+    MoreArgs = list(.safely = .safely),
+    .progress = p
+  )
+  mdl_id <- factor(rep(seq_len(num_mdl), each = num_key), levels = seq_len(num_mdl))
+  fits <- unname(split(fits, mdl_id))
   names(fits) <- ifelse(nchar(names(models)), names(models), nm)
   
   # Report errors if estimated safely
@@ -171,6 +147,20 @@ Check that specified model(s) are model definitions.", nm[which(!is_mdl)[1]]))
       !!!fits
     ) %>% 
     build_mable(key = !!kv, model = names(fits), ptype = ptype)
+}
+
+# Estimate a model definition for one series. When estimated safely, the
+# result is a list of the model (a null model if estimation failed) and the
+# error.
+estimate_series <- function(dt, mdl, .safely = TRUE){
+  if(!.safely) return(estimate(dt, mdl))
+  out <- safely(estimate)(dt, mdl)
+  if(is.null(out$result)){
+    f <- quo(!!mdl$formula)
+    f <- set_env(f, mdl$env)
+    out$result <- estimate(dt, null_model(!!f))
+  }
+  out
 }
 
 # A model without any data (see `mable_ptype()`) for a model definition and
