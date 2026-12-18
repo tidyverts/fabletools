@@ -18,7 +18,26 @@
 \item{h}{The number of steps ahead that these fitted values are computed from.}
 }
 \description{
-Extracts the fitted values from each of the models in a mable. A tsibble will
-be returned containing these fitted values. Fitted values will be
-automatically back-transformed if a transformation was specified.
+Extracts the fitted values from each of the models in a mable, as a fable
+of fitted distributions laid out like the output of \code{\link[=forecast]{forecast()}}. The
+\code{.fitted} column is the mean of the (back-transformed) fitted distribution.
+}
+\section{Methods for models}{
+
+A model's \code{fitted()} (or \code{hfitted()}) method should return a distribution
+for each observation on the model's (transformed) scale, as \code{forecast()}
+does. Numeric fitted values are also accepted, and are treated as point
+masses (so \code{.fitted} is the back-transformed median, with a warning).
+}
+
+\examples{
+\dontshow{if (requireNamespace("fable", quietly = TRUE) && requireNamespace("tsibbledata", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+library(fable)
+library(tsibbledata)
+
+aus_production \%>\%
+  model(ets = ETS(Beer)) \%>\%
+  fitted() \%>\%
+  hilo(level = 95)
+\dontshow{\}) # examplesIf}
 }

@@ -8,7 +8,11 @@
 #' 
 #' @importFrom stats residuals
 #' @export
-residuals.mbl_df <- mbl_df_method(residuals, ".resid", unnest = "tsibble")
+residuals.mbl_df <- function(object, ...) {
+  combine_fitted_warnings(dispatch_mbl_df(
+    object, ..., .f = residuals, .values_to = ".resid", .unnest = "tsibble"
+  ))
+}
 
 #' @export
 residuals.mdl_df <- mdl_df_method(residuals)
@@ -22,10 +26,10 @@ residuals.mdl_lst <- mdl_lst_method(residuals)
 residuals.mdl_ts <- function(object, type = "innovation", ...){
   if(type == "response"){
     .resid <- response(object)
-    .fits <- fitted(object)
+    .fits <- combine_fitted_warnings(fitted_parts(object))
     # cbind() keeps the column types of data without any rows, unlike as.matrix()
     .resid <- do.call(cbind, as.list(.resid)[measured_vars(.resid)]) -
-      do.call(cbind, as.list(.fits)[measured_vars(.fits)])
+      do.call(cbind, .fits$mean)
   }
   else{
     .resid <- residuals(object$fit, type = type, ...)
@@ -34,9 +38,10 @@ residuals.mdl_ts <- function(object, type = "innovation", ...){
         .resid <- response(object)
         trans <- map(object$transformation, bind_transformation_data, object$data)
         .resid <- map2(trans, .resid[measured_vars(.resid)], calc)
-        .fits <- fitted(object)
-        .fits <- map2(trans, .fits[measured_vars(.fits)], calc)
-        .resid <- do.call(cbind, .resid) - do.call(cbind, as.matrix(.fits))
+        # The model scale fitted values, as the back-transformed fitted
+        # values are means (rather than medians) for fitted distributions.
+        .fits <- as_fitted_values(fitted(object$fit, ...))$mean
+        .resid <- do.call(cbind, .resid) - do.call(cbind, .fits)
       } else {
         warn(sprintf(
 'Residuals of type `%s` are not supported for %s models.
