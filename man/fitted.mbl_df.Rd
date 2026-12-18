@@ -6,12 +6,16 @@
 \alias{fitted.mdl_ts}
 \title{Extract fitted values from models}
 \usage{
-\method{fitted}{mbl_df}(object, ...)
+\method{fitted}{mbl_df}(object, point_fitted = list(.fitted = mean), ...)
 
-\method{fitted}{mdl_ts}(object, h = 1, ...)
+\method{fitted}{mdl_ts}(object, h = 1, point_fitted = list(.fitted = mean), ...)
 }
 \arguments{
 \item{object}{A mable or time series model.}
+
+\item{point_fitted}{The point fitted values to compute from the fitted
+distributions, as a named list of functions (like \code{point_forecast} of
+\code{\link[=forecast]{forecast()}}).}
 
 \item{...}{Other arguments passed to the model method for \code{fitted()}}
 
@@ -20,7 +24,8 @@
 \description{
 Extracts the fitted values from each of the models in a mable, as a fable
 of fitted distributions laid out like the output of \code{\link[=forecast]{forecast()}}. The
-\code{.fitted} column is the mean of the (back-transformed) fitted distribution.
+point fitted values are computed from the (back-transformed) fitted
+distributions with \code{point_fitted}, so \code{.fitted} is their mean by default.
 }
 \section{Methods for models}{
 

@@ -29,7 +29,7 @@ residuals.mdl_ts <- function(object, type = "innovation", ...){
     .fits <- combine_fitted_warnings(fitted_parts(object))
     # cbind() keeps the column types of data without any rows, unlike as.matrix()
     .resid <- do.call(cbind, as.list(.resid)[measured_vars(.resid)]) -
-      do.call(cbind, .fits$mean)
+      as.matrix(compute_point_forecasts(.fits$dist, list(mean))[[1]])
   }
   else{
     .resid <- residuals(object$fit, type = type, ...)

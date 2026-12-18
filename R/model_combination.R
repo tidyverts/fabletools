@@ -428,8 +428,7 @@ fitted_values <- function(object, ...) {
 # fitted distribution, or its point values if it doesn't give distributions.
 fitted_distribution <- function(object, ...) {
   fits <- fitted_parts(object, ...)
-  if(!fits$point_only) return(fits$dist)
-  if(length(fits$mean) == 1) fits$mean[[1]] else do.call(cbind, fits$mean)
+  if(fits$point_only) compute_point_forecasts(fits$dist, list(mean))[[1]] else fits$dist
 }
 
 residual_values <- function(object, type = "innovation", ...) {

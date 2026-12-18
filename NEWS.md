@@ -324,9 +324,10 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 
 ## Breaking changes
 
-* `fitted()` now returns a fable of fitted distributions, with `.fitted` as
-  their mean, so back-transformed fitted values are means rather than medians.
-  Models' `fitted()` methods may return distributions (#137).
+* `fitted()` now returns a fable of fitted distributions, with point fitted
+  values from `point_fitted` (by default `.fitted`, their mean), so
+  back-transformed fitted values are means rather than medians. Models'
+  `fitted()` methods may return distributions (#137).
 * `forecast()` of a model now returns its forecast distribution, and of a list
   of models (a column of a mable) a list of their forecast distributions,
   rather than fables. The fable of a mable's forecasts is built from these

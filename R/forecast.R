@@ -142,13 +142,39 @@ forecast.mbl_df <- function(object, new_data = NULL, h = NULL,
     new_data <- make_future_data(ptype$data, h)
   }
   response <- unname(response_vars(object))
+  dist_col <- if(length(response) > 1) ".distribution" else response
   # The point forecasts are computed from the distributions here, so methods
   # still computing them for each model (and returning a fable) compute none.
   combine_regressor_warnings(inject(dispatch_mbl_df(
     object, point_forecast = list(), !!!dots,
     key_data = key_data(object),
     .f = forecast, .values_to = ".fc", .keep_new_data = TRUE,
-    .unnest = function(x, col, key) unnest_fable(x, col, key, response, point_forecast),
+    .unnest = function(x, col, key) {
+      # The forecast distributions with the data of their future time points
+      x[[col]] <- map2(x[["new_data"]], x[[col]], function(new_data, fc) {
+        fc <- as_forecast_distribution(fc)
+        if(vec_size(fc) != NROW(new_data)) {
+          abort(sprintf(
+            "The forecast distribution of a model has %d values, but %d future time points were forecast.",
+            vec_size(fc), NROW(new_data)
+          ), call = NULL)
+        }
+        # The regressors that the forecasts are conditional on, which aren't given
+        regressors <- forecast_regressors(fc)
+        regressors <- regressors[setdiff(names(regressors), names(new_data))]
+        # Named like the forecasts, whether from a model or from sample paths
+        regressors <- imap(regressors, function(r, nm) {
+          if(inherits(r, "distribution")) variate_names(r) <- nm
+          r
+        })
+        attr(fc, "forecast_regressors") <- NULL
+        new_data[[dist_col]] <- fc
+        new_data[names(regressors)] <- regressors
+        new_data[unique(c(index_var(new_data), dist_col, names(new_data)))]
+      })
+      x[["new_data"]] <- NULL
+      unnest_fable(x, col, key, response, point_forecast)
+    },
     .new_data = new_data
   )))
 }
@@ -242,38 +268,22 @@ modify_each_model <- function(object, modifier) {
   dplyr::dplyr_col_modify(object, lapply(as_tibble(object)[mdls], map_models, modifier))
 }
 
-# Combine the forecast distributions of each model with the data of their
-# future time points, and compute their point forecasts, as a fable.
-unnest_fable <- function(x, col, key, response, point_forecast) {
+# Combine the distributions of each model (in a tsibble of their time points),
+# and compute their point values from them, as a fable. This is shared by the
+# forecasts and fitted values of a mable.
+unnest_fable <- function(x, col, key, response, point) {
   dist_col <- if(length(response) > 1) ".distribution" else response
-  x[[col]] <- map2(x[["new_data"]], x[[col]], function(new_data, fc) {
-    fc <- as_forecast_distribution(fc)
-    if(vec_size(fc) != NROW(new_data)) {
-      abort(sprintf(
-        "The forecast distribution of a model has %d values, but %d future time points were forecast.",
-        vec_size(fc), NROW(new_data)
-      ), call = NULL)
-    }
-    variate_names(fc) <- response
-    # The regressors that the forecasts are conditional on, which aren't given
-    regressors <- forecast_regressors(fc)
-    regressors <- regressors[setdiff(names(regressors), names(new_data))]
-    # Named like the forecasts, whether from a model or from sample paths
-    regressors <- imap(regressors, function(r, nm) {
-      if(inherits(r, "distribution")) variate_names(r) <- nm
-      r
-    })
-    attr(fc, "forecast_regressors") <- NULL
-    new_data[[dist_col]] <- fc
-    new_data[names(regressors)] <- regressors
-    new_data[unique(c(index_var(new_data), dist_col, names(new_data)))]
+  x[[col]] <- lapply(x[[col]], function(d) {
+    # Models of a mable can name their (transformed) responses differently
+    names(d)[names(d) %in% c(".distribution", response)] <- dist_col
+    variate_names(d[[dist_col]]) <- response
+    d
   })
-  x[["new_data"]] <- NULL
   x <- suppressWarnings(unnest_tsbl(x, col, parent_key = key))
 
-  point_fc <- compute_point_forecasts(x[[dist_col]], point_forecast, response)
-  x[names(point_fc)] <- point_fc
-  x <- x[unique(c(key, index_var(x), dist_col, names(point_fc), names(x)))]
+  point_values <- compute_point_forecasts(x[[dist_col]], point, response)
+  x[names(point_values)] <- point_values
+  x <- x[unique(c(key, index_var(x), dist_col, names(point_values), names(x)))]
   build_fable(x, response = response, distribution = dist_col)
 }
 

@@ -2,7 +2,8 @@
 #' 
 #' Extracts the fitted values from each of the models in a mable, as a fable
 #' of fitted distributions laid out like the output of [forecast()]. The
-#' `.fitted` column is the mean of the (back-transformed) fitted distribution.
+#' point fitted values are computed from the (back-transformed) fitted
+#' distributions with `point_fitted`, so `.fitted` is their mean by default.
 #' 
 #' @section Methods for models:
 #' A model's `fitted()` (or `hfitted()`) method should return a distribution
@@ -13,6 +14,9 @@
 #' @aliases  hfitted
 #' 
 #' @param object A mable or time series model.
+#' @param point_fitted The point fitted values to compute from the fitted
+#'   distributions, as a named list of functions (like `point_forecast` of
+#'   [forecast()]).
 #' @param ... Other arguments passed to the model method for `fitted()`
 #' 
 #' @examplesIf requireNamespace("fable", quietly = TRUE) && requireNamespace("tsibbledata", quietly = TRUE)
@@ -26,23 +30,14 @@
 #' 
 #' @importFrom stats fitted
 #' @export
-fitted.mbl_df <- function(object, ...){
+fitted.mbl_df <- function(object, point_fitted = list(.fitted = mean), ...){
   response <- unname(response_vars(object))
-  dist_col <- if(length(response) > 1) ".distribution" else response
+  # The point fitted values are computed from the distributions here, as they
+  # are for forecasts.
   combine_fitted_warnings(dispatch_mbl_df(
-    object, ..., .f = fitted, .values_to = ".fits",
+    object, point_fitted = list(), ..., .f = fitted, .values_to = ".fits",
     .unnest = function(x, col, key) {
-      # Combine the fitted values of each model into a fable, laid out as
-      # forecasts are, with the point fitted values in `.fitted`.
-      x[[col]] <- lapply(x[[col]], function(fits) {
-        # Models of a mable can name their (transformed) responses differently
-        names(fits)[names(fits) %in% c(".distribution", response)] <- dist_col
-        variate_names(fits[[dist_col]]) <- response
-        fits
-      })
-      x <- unnest_tsbl(x, col, parent_key = key)
-      x <- x[unique(c(key, index_var(x), dist_col, ".fitted", names(x)))]
-      build_fable(x, response = response, distribution = dist_col)
+      unnest_fable(x, col, key, response, point_fitted)
     }
   ))
 }
@@ -58,7 +53,7 @@ fitted.mdl_lst <- mdl_lst_method(fitted)
 #' @param h The number of steps ahead that these fitted values are computed from.
 #' 
 #' @export
-fitted.mdl_ts <- function(object, h = 1, ...){
+fitted.mdl_ts <- function(object, h = 1, point_fitted = list(.fitted = mean), ...){
   fits <- combine_fitted_warnings(fitted_parts(object, h = h, ...))
   resp <- unname(map_chr(object$response, expr_name))
   dist <- fits$dist
@@ -67,11 +62,8 @@ fitted.mdl_ts <- function(object, h = 1, ...){
 
   out <- object$data[index_var(object$data)]
   out[[dist_col]] <- dist
-  out[[".fitted"]] <- if(length(resp) > 1) {
-    `colnames<-`(do.call(cbind, fits$mean), resp)
-  } else {
-    fits$mean[[1]]
-  }
+  points <- compute_point_forecasts(dist, point_fitted, resp)
+  out[names(points)] <- points
   out
 }
 
@@ -87,10 +79,8 @@ as_fitted_values <- function(x) {
   }
 }
 
-# The fitted values of a model on its original (back-transformed) scale, with
-# their distribution `dist`, the means of each response `mean`, and whether
-# the model gives only point values (`point_only`). The model scale means are
-# kept as `model_mean` for innovation residuals.
+# The fitted distribution of a model on its original (back-transformed)
+# scale `dist`, and whether the model gives only point values (`point_only`).
 fitted_parts <- function(object, h = 1, ...) {
   if(h == 1) {
     backtransform_fitted(object, as_fitted_values(fitted(object$fit, ...)))
@@ -110,12 +100,10 @@ backtransform_fitted <- function(object, parts) {
   point_only <- is.null(parts$dist) || (length(transformed) > 1 && any(transformed))
   if(!point_only) {
     dist <- parts$dist
-    mean <- parts$mean
     if(any(transformed)) {
       dist <- backtransform_distribution(dist, object$transformation, object$data)
-      mean <- split_cols(as.matrix(mean(dist)))
     }
-    return(list(mean = mean, dist = dist, point_only = FALSE, model_mean = parts$mean))
+    return(list(dist = dist, point_only = FALSE))
   }
   bt <- map(object$transformation, function(x) {
     invert_transformation(bind_transformation_data(x, object$data))
@@ -135,7 +123,7 @@ backtransform_fitted <- function(object, parts) {
       set_names(vapply(mean, `[[`, numeric(1L), i), resp)
     }))
   }
-  list(mean = mean, dist = dist, point_only = TRUE, model_mean = parts$mean)
+  list(dist = dist, point_only = TRUE)
 }
 
 warn_fitted_median <- function(models) {
@@ -185,7 +173,10 @@ hfitted.mdl_ts <- function(object, h, ...) {
       as_fitted_values(fn(object[["fit"]], h=h, ...))
     } else {
       fits <- hfitted(component, h = h, ...)
-      list(mean = fits$mean, dist = if(!fits$point_only) fits$dist)
+      list(
+        mean = split_cols(as.matrix(compute_point_forecasts(fits$dist, list(mean))[[1]])),
+        dist = if(!fits$point_only) fits$dist
+      )
     }
     return(backtransform_fitted(object, parts))
   }
@@ -227,7 +218,7 @@ hfitted.mdl_ts <- function(object, h, ...) {
   }
   dist <- vec_c(!!!unname(fits))
   if(n == 0) dist <- fill[0]
-  list(mean = list(mean(dist)), dist = dist, point_only = FALSE, model_mean = NULL)
+  list(dist = dist, point_only = FALSE)
 }
 
 has_s3_method <- function(class, generic) {
