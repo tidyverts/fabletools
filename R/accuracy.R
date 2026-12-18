@@ -460,9 +460,9 @@ skill_score <- function(measure) {
 #' 
 #' Summarise the performance of the model using accuracy measures. Accuracy
 #' measures can be computed directly from models as the one-step-ahead fitted
-#' residuals are available. When evaluating accuracy on forecasts, you will
-#' need to provide a complete dataset that includes the future data and data
-#' used to train the model.
+#' distributions are available (see [fitted()]). When evaluating accuracy on
+#' forecasts, you will need to provide a complete dataset that includes the
+#' future data and data used to train the model.
 #' 
 #' @param object A model or forecast object
 #' @param measures A list of accuracy measure functions to compute (such as [`point_accuracy_measures`], [`interval_accuracy_measures`], or [`distribution_accuracy_measures`])
@@ -508,7 +508,9 @@ accuracy.mbl_df <- function(object, measures = point_accuracy_measures, ...){
 Hint: A tsibble of future values is only required when computing accuracy of a fable. To compute forecast accuracy, you'll need to compute the forecasts first.")
   }
 
-  dispatch_mbl_df(object, measures = measures, ..., .f = accuracy, .values_to = ".acc")
+  combine_fitted_warnings(
+    dispatch_mbl_df(object, measures = measures, ..., .f = accuracy, .values_to = ".acc")
+  )
 }
 
 #' @export
@@ -521,30 +523,34 @@ accuracy.mdl_lst <- mdl_lst_method(accuracy)
 #' @rdname accuracy
 #' @export
 accuracy.mdl_ts <- function(object, measures = point_accuracy_measures, ...){
-  dots <- dots_list(...)
-  resp <- if(length(object$response) > 1) sym("value") else object$response[[1]]
+  resp <- map_chr(object$response, expr_name)
+  # The (back-transformed) response values, in the order of `resp`
+  actual <- response(object)
+  actual <- unname(as.list(actual)[measured_vars(actual)])
+  fits <- fitted(object)
+  dist <- fits[[if(length(resp) > 1) ".distribution" else resp]]
   
-  aug <- as_tibble(augment(object))
-  
-  # Compute inputs for each response variable
-  # Empty groups are kept so models without data give a row per response
-  if(length(object$response) > 1){
-    aug <- group_by(aug, !!sym(".response"), .drop = FALSE)
-  }
-  
-  aug <- aug %>% 
-    rename(
-      ".actual" := !!resp,
-    ) %>% 
-    summarise(
-      .resid = list(!!sym(".actual") - !!sym(".fitted")),
-      .train = list(!!sym(".actual")),
-      .actual = list(!!sym(".actual")), 
-      .fc = list(!!sym(".fitted")),
+  # Compute inputs for each response variable, from the fitted distributions.
+  # The distribution of a multivariate model is used for each response, as
+  # it is for the accuracy of its forecasts.
+  if(length(resp) > 1){
+    aug <- tibble(
+      .response = factor(resp, levels = unique(resp)),
+      .actual = actual,
+      .fc = lapply(resp, function(r) unname(fits[[".fitted"]][, r])),
+      .dist = rep(list(dist), length(resp))
     )
-  
-  # Re-group after summarise
-  if(length(object$response) > 1){
+  } else {
+    aug <- tibble(
+      .actual = actual, .fc = list(fits[[".fitted"]]),
+      .dist = list(dist)
+    )
+  }
+  aug[[".resid"]] <- map2(aug[[".actual"]], aug[[".fc"]], `-`)
+  aug[[".train"]] <- aug[[".actual"]]
+  aug <- aug[c(if(length(resp) > 1) ".response", ".resid", ".train", ".actual", ".fc", ".dist")]
+  # Empty groups are kept so models without data give a row per response
+  if(length(resp) > 1){
     aug <- group_by(aug, !!sym(".response"), .drop = FALSE)
   }
   

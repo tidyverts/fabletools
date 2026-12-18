@@ -29,9 +29,9 @@
 \description{
 Summarise the performance of the model using accuracy measures. Accuracy
 measures can be computed directly from models as the one-step-ahead fitted
-residuals are available. When evaluating accuracy on forecasts, you will
-need to provide a complete dataset that includes the future data and data
-used to train the model.
+distributions are available (see \code{\link[=fitted]{fitted()}}). When evaluating accuracy on
+forecasts, you will need to provide a complete dataset that includes the
+future data and data used to train the model.
 }
 \examples{
 \dontshow{if (requireNamespace("fable", quietly = TRUE) && requireNamespace("tsibbledata", quietly = TRUE)) withAutoprint(\{ # examplesIf}
