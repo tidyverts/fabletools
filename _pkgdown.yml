@@ -31,6 +31,29 @@ authors:
   Earo Wang:
     href: https://earo.me
 
+navbar:
+  structure:
+    left: [intro, reference, using, extending, news]
+  components:
+    using:
+      text: Using fabletools
+      menu:
+      - text: The model formula
+        href: articles/model_formula.html
+    extending:
+      text: Extending fabletools
+      menu:
+      - text: "Extending fabletools: Models"
+        href: articles/extension_models.html
+
+articles:
+- title: Using fabletools
+  contents:
+  - model_formula
+- title: Extending fabletools
+  contents:
+  - extension_models
+
 reference:
 - title: Overview
   desc: >
