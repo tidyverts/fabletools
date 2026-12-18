@@ -353,20 +353,29 @@ Does your model require extra variables to produce forecasts?", e$message))
   fc <- forecast(object$fit, new_data, specials = specials, times = times, ...)
   regressors <- forecast_regressors(fc)
 
-  # Back-transform forecast distributions
-  bt <- map(object$transformation, function(x){
+  fc <- backtransform_distribution(fc, object$transformation, new_data)
+
+  forecast_mdl_ts_finalise(with_forecast_regressors(fc, regressors), setup$resp_vars)
+}
+
+# Back-transform a model's distribution with its response `transformation`,
+# using the time-varying transformation parameters in `data` (with a row for
+# each element of `dist`). Parameters that vary over time give a transformation
+# for each element. Sample distributions are transformed sample by sample.
+backtransform_distribution <- function(dist, transformation, data) {
+  bt <- map(transformation, function(x){
     trans <- x%@%"inverse"
     inv_trans <- `attributes<-`(x, NULL)
     req_vars <- setdiff(all.vars(body(trans)), names(formals(trans)))
-    if(any(req_vars %in% names(new_data))) {
+    if(any(req_vars %in% names(data))) {
       trans <- lapply(
-        vec_chop(new_data[req_vars]),
+        vec_chop(data[req_vars]),
         function(transform_data) {
           set_env(trans, new_environment(transform_data, get_env(trans)))
         }
       )
       attr(trans, "inverse") <- lapply(
-        vec_chop(new_data[req_vars]),
+        vec_chop(data[req_vars]),
         function(transform_data) {
           set_env(inv_trans, new_environment(transform_data, get_env(inv_trans)))
         }
@@ -377,24 +386,23 @@ Does your model require extra variables to produce forecasts?", e$message))
     }
   })
 
-  is_transformed <- vapply(bt, function(x) !is_symbol(body(x[[1]])), logical(1L))
+  if(!any(vapply(transformation, is_transformed_response, logical(1L)))) return(dist)
   if(length(bt) > 1) {
-    if(any(is_transformed)){
-      abort("Transformations of multivariate forecasts distributions are not supported, use `simulate_iid()` or `bootstrap_iid()`.")
-    }
+    abort("Transformations of multivariate forecasts distributions are not supported, use `simulate_iid()` or `bootstrap_iid()`.")
   }
-  if(any(is_transformed)) {
-    if (!anyNA(fc) && identical(unique(stats::family(fc)), "sample")) {
-      fc <- distributional::dist_sample(
-        .mapply(exec, list(bt[[1]], distributional::parameters(fc)$x), MoreArgs = NULL)
-      )
-    } else {
-      bt <- bt[[1]]
-      fc <- distributional::dist_transformed(fc, `attributes<-`(bt, NULL), bt%@%"inverse")
-    }
+  if (!anyNA(dist) && identical(unique(stats::family(dist)), "sample")) {
+    distributional::dist_sample(
+      .mapply(exec, list(bt[[1]], distributional::parameters(dist)$x), MoreArgs = NULL)
+    )
+  } else {
+    bt <- bt[[1]]
+    distributional::dist_transformed(dist, `attributes<-`(bt, NULL), bt%@%"inverse")
   }
+}
 
-  forecast_mdl_ts_finalise(with_forecast_regressors(fc, regressors), setup$resp_vars)
+# Whether a response transformation isn't the identity
+is_transformed_response <- function(x) {
+  !is_symbol(body(x%@%"inverse"))
 }
 
 #' @export
