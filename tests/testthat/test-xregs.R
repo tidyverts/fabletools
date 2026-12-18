@@ -29,7 +29,7 @@ test_that("trend() accepts fractional knots for integer indices", {
 })
 
 test_that("trend() knots and origin must match a mixtime index's resolution", {
-  skip_if_not_installed("mixtime")
+  skip_if_no_mixtime()
   x <- xreg_tsbl(mixtime::yearmonth(600:611))
   skip_if_not(
     inherits(tsibble::interval(x), "mixtime::mt_unit"),

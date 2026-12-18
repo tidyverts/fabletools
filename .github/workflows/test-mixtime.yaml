@@ -35,12 +35,27 @@ jobs:
             tidyverts/tsibble@mixtime
           needs: check
 
+      # Tests are skipped until the development versions of these packages
+      # support mixtime together.
+      - name: Check package versions
+        id: versions
+        run: |
+          supported <- packageVersion("tsibble") >= "1.2.0.9001" &&
+            packageVersion("vecvec") >= "2.0.0.9001"
+          if (!supported) {
+            cat("::warning::Tests skipped: mixtime support needs tsibble >= 1.2.0.9001 and vecvec >= 2.0.0.9001\n")
+          }
+          cat(sprintf("supported=%s\n", tolower(supported)), file = Sys.getenv("GITHUB_OUTPUT"), append = TRUE)
+        shell: Rscript {0}
+
       - name: Check that tsibble intervals are mixtime time units
+        if: steps.versions.outputs.supported == 'true'
         run: |
           x <- tsibble::tsibble(t = 1:2, index = t)
           stopifnot(inherits(tsibble::interval(x), "mixtime::mt_unit"))
         shell: Rscript {0}
 
       - name: Test
+        if: steps.versions.outputs.supported == 'true'
         run: testthat::test_local(stop_on_failure = TRUE)
         shell: Rscript {0}

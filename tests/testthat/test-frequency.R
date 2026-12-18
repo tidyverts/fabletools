@@ -15,7 +15,7 @@ mt_15min <- function(x) mixtime::linear_time(x, chronon = minute(15L))
 
 # Skip unless tsibble intervals are mixtime time units (granules)
 skip_if_no_granules <- function() {
-  skip_if_not_installed("mixtime")
+  skip_if_no_mixtime()
   skip_if_not(
     inherits(tsibble::interval(freq_tsbl(1:2)), "mixtime::mt_unit"),
     "tsibble intervals are not mixtime time units"
@@ -54,7 +54,7 @@ test_that("get_frequencies() with text periods", {
 })
 
 test_that("get_frequencies() with mixtime durations", {
-  skip_if_not_installed("mixtime")
+  skip_if_no_mixtime()
   ym <- freq_tsbl(ym0 + 0:23)
   expect_equal(get_frequencies(mixtime::years(2L), ym), 24)
   expect_equal(get_frequencies(mixtime::weeks(1L), freq_tsbl(t0 + 3600*(0:23))), 168)
@@ -201,6 +201,7 @@ test_that("text horizons cover the calendar period after mixtime data", {
 })
 
 test_that("get_frequencies() accepts mixtime time units", {
+  skip_if_no_mixtime()
   u <- mixtime::cal_gregorian
   week <- mixtime::cal_isoweek$week
   monthly <- freq_tsbl(ym0 + 0:23)
