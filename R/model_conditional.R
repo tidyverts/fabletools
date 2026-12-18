@@ -465,7 +465,7 @@ warn_regressor_means <- function(response, regressors) {
       paste0("`", response, "`", collapse = ", "),
       paste0("`", regressors, "`", collapse = ", ")
     ),
-    i = "Forecast from sample paths to include it, for example by modifying the model with `bootstrap_iid()` or `simulate_iid()`."
+    i = "Forecast from sample paths to include it, for example by modifying the model with `simulate_bootstrap_iid()` or `simulate_analytical_iid()`."
   ), class = "fabletools_warning_regressor_means",
   response = response, regressors = regressors)
 }

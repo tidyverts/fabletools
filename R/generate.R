@@ -6,7 +6,7 @@
 #' 
 #' Innovations are sampled by the model's assumed error distribution, or
 #' resampled from the model's residuals for models modified with
-#' [bootstrap_iid()] or [bootstrap_block()]. If `new_data` contains the
+#' [simulate_bootstrap_iid()] or [simulate_bootstrap_block()]. If `new_data` contains the
 #' `.innov` column, those values will be treated as innovations for the
 #' simulated paths.
 #' 
@@ -61,8 +61,8 @@ generate.lst_mdl <- deprecate_lst_mdl(generate.mdl_lst)
 
 #' @rdname generate.mbl_df
 #'
-#' @param bootstrap `r lifecycle::badge('deprecated')` Please use [bootstrap_iid()] or [bootstrap_block()] to wrap the model instead.
-#' @param bootstrap_block_size `r lifecycle::badge('deprecated')` Please use [bootstrap_block()]'s `block_size` argument instead.
+#' @param bootstrap `r lifecycle::badge('deprecated')` Please use [simulate_bootstrap_iid()] or [simulate_bootstrap_block()] to wrap the model instead.
+#' @param bootstrap_block_size `r lifecycle::badge('deprecated')` Please use [simulate_bootstrap_block()]'s `block_size` argument instead.
 #'
 #' @export
 generate.mdl_ts <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL,
@@ -82,7 +82,7 @@ generate.mdl_ts <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL
 }
 
 #' @export
-generate.mdl_bootstrap_iid <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...){
+generate.mdl_simulate_bootstrap_iid <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...){
   setup <- generate_mdl_ts_setup(x, new_data, h, times, seed)
   if (!is.null(seed)) on.exit(assign(".Random.seed", setup$RNGstate, envir = .GlobalEnv))
   x <- bootstrap_combination(x, setup$new_data)
@@ -91,7 +91,7 @@ generate.mdl_bootstrap_iid <- function(x, new_data = NULL, h = NULL, times = 1, 
 }
 
 #' @export
-generate.mdl_bootstrap_block <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...){
+generate.mdl_simulate_bootstrap_block <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...){
   setup <- generate_mdl_ts_setup(x, new_data, h, times, seed)
   if (!is.null(seed)) on.exit(assign(".Random.seed", setup$RNGstate, envir = .GlobalEnv))
   x <- bootstrap_combination(x, setup$new_data, block_size = x%@%"block_size")
@@ -106,7 +106,7 @@ bootstrap_combination <- function(x, new_data, block_size = NULL) {
   models <- x$fit$models
   draws <- attr(x, "bootstrap_draws") %||% bootstrap_draw_times(models, new_data, block_size)
   x$fit$models <- lapply(models, function(m) {
-    structure(mdl_wrap(m, c("mdl_bootstrap_iid", "mdl_ts_sim")), bootstrap_draws = draws)
+    structure(mdl_wrap(m, c("mdl_simulate_bootstrap_iid", "mdl_ts_sim")), bootstrap_draws = draws)
   })
   x
 }
@@ -128,8 +128,8 @@ bootstrap_innovations <- function(x, new_data, block_size = NULL) {
   new_data
 }
 
-# Shared setup for generate.mdl_ts()/generate.mdl_bootstrap_iid()/
-# generate.mdl_bootstrap_block(): establishes the RNG state (the caller is
+# Shared setup for generate.mdl_ts()/generate.mdl_simulate_bootstrap_iid()/
+# generate.mdl_simulate_bootstrap_block(): establishes the RNG state (the caller is
 # responsible for restoring the returned RNGstate via on.exit() once it has
 # `seed`, since on.exit() must be registered in the caller's own frame),
 # resolves/replicates new_data, and reseeds lag()'s short term memory.
@@ -152,8 +152,8 @@ generate_mdl_ts_setup <- function(x, new_data, h, times, seed) {
   list(new_data = new_data, RNGstate = RNGstate)
 }
 
-# Shared assembly for generate.mdl_ts()/generate.mdl_bootstrap_iid()/
-# generate.mdl_bootstrap_block(): computes specials, simulates from the
+# Shared assembly for generate.mdl_ts()/generate.mdl_simulate_bootstrap_iid()/
+# generate.mdl_simulate_bootstrap_block(): computes specials, simulates from the
 # fitted model (using new_data$.innov if a modifier has populated it), and
 # back-transforms the result. Kept as a single shared step so it's never
 # duplicated across model modifiers.

@@ -1,8 +1,8 @@
 # fabletools (development version)
 
 This major release introduces model modifiers, which change how forecasts are
-produced from a fitted model: `bootstrap_iid()`, `bootstrap_block()` and
-`simulate_iid()` give forecasts from bootstrapped or simulated sample paths,
+produced from a fitted model: `simulate_bootstrap_iid()`, `simulate_bootstrap_block()` and
+`simulate_analytical_iid()` give forecasts from bootstrapped or simulated sample paths,
 and the experimental `conformal_scp()` gives split conformal prediction
 intervals. Reconciliation is now done with `mutate()` and the stable
 `reconcile_*()` functions, model columns can be combined into experimental
@@ -22,9 +22,9 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   computed from the mable (such as `forecast()`, `generate()`, `accuracy()` and
   `tidy()`) label their models as `joint$ets` and `joint$arima` (an error is
   given if these labels aren't unique, such as for a mable that also has a
-  model column named `joint$ets`). `simulate_iid()` and `conformal_scp()`
-  modify each model of a model data frame, while `bootstrap_iid()` and
-  `bootstrap_block()` sample jointly across all of its models (using the same
+  model column named `joint$ets`). `simulate_analytical_iid()` and `conformal_scp()`
+  modify each model of a model data frame, while `simulate_bootstrap_iid()` and
+  `simulate_bootstrap_block()` sample jointly across all of its models (using the same
   resampled time points). Reconciliation is applied to model columns before
   combining them.
 * Composite models (`decomposition_model()` and `combination_model()`, and
@@ -38,8 +38,8 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   as `ets`, unless named in `...`). Unlike other model data frames, results
   computed from the mable (such as `forecast()`) are those of the combined
   model, labelled by its column name. Composites nest, `components()` of a
-  decomposition model gives its decomposition, `bootstrap_iid()` and
-  `bootstrap_block()` sample jointly across all of their models, and
+  decomposition model gives its decomposition, `simulate_bootstrap_iid()` and
+  `simulate_bootstrap_block()` sample jointly across all of their models, and
   `refit()` refits a decomposition model to the decomposition of the new data.
   `tidy()` and `coef()` give the estimates of each model of a composite (such
   as `dcmp$season_adjust`), and `glance()` gives the variance of the combined
@@ -54,7 +54,7 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   frame (including those combined from model columns with `cbind()`), a model
   that uses a variable modelled by another model (such as a regressor) is
   forecast with the forecasts of that variable (ex-ante forecasts), unless it
-  is given in `new_data`. Forecasts from sample paths (such as with `bootstrap_iid()`)
+  is given in `new_data`. Forecasts from sample paths (such as with `simulate_bootstrap_iid()`)
   simulate from the sample paths of the regressors, which includes their
   uncertainty, while other forecasts use the means of the regressors'
   forecasts, with a warning. The results of a model data frame are those of
@@ -68,24 +68,24 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   of sample distributions), while other forecasts use their means, with a
   warning. A fable of one model's forecasts can be given as `new_data`
   directly.
-* Added `bootstrap_iid()`, `bootstrap_block()`, and `simulate_iid()`, which
+* Added `simulate_bootstrap_iid()`, `simulate_bootstrap_block()`, and `simulate_analytical_iid()`, which
   wrap a fitted model (via `mutate()`) so that `forecast()`/`generate()`
   produce forecasts from bootstrapped or simulated sample paths instead of
   closed-form/analytical results (#434). This replaces `forecast()`'s
   `simulate=`/`bootstrap=`/`times=` arguments and `generate()`'s `bootstrap=`/
   `bootstrap_block_size=` arguments, which are now deprecated in favour of
   wrapping the model directly, e.g.
-  `fit %>% mutate(ets = bootstrap_iid(ets)) %>% forecast()`. The deprecated
+  `fit %>% mutate(ets = simulate_bootstrap_iid(ets)) %>% forecast()`. The deprecated
   `times` argument doesn't change the number of paths of a modified model. Modifiers can
   be nested in either order, and keep the reconciliation of the model column
-  they wrap, so `bootstrap_iid(reconcile_mint(ets))` and
-  `reconcile_mint(bootstrap_iid(ets))` both give bootstrapped coherent
+  they wrap, so `simulate_bootstrap_iid(reconcile_mint(ets))` and
+  `reconcile_mint(simulate_bootstrap_iid(ets))` both give bootstrapped coherent
   forecasts. `conformal_scp()` adjusts the forecasts of the model whichever is
   applied first, and wrapping a model with the same modifier again replaces
   its settings. Modified models are printed with their modifiers, e.g.
-  `<bootstrap_iid(ETS(A,N,N))>`. When
-  applied to a `mdl_lst` column spanning multiple series, `bootstrap_iid()`/
-  `bootstrap_block()` sample jointly across the series (the same historical
+  `<simulate_bootstrap_iid(ETS(A,N,N))>`. When
+  applied to a `mdl_lst` column spanning multiple series, `simulate_bootstrap_iid()`/
+  `simulate_bootstrap_block()` sample jointly across the series (the same historical
   time point is drawn for every series at a given replicate/step), so their
   historical cross-sectional relationship carries over into the simulated
   forecasts; if the series don't share the same historical time domain,
@@ -93,14 +93,14 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   Models that couldn't be estimated (`NULL` models) are left out of the joint
   sampling and give `NA` forecasts, and an informative error is given when the
   series have no residuals at the same time points (or too few in a row for
-  the blocks of `bootstrap_block()`).
+  the blocks of `simulate_bootstrap_block()`).
   They can also be applied directly to a model specification inside
-  `model()`, e.g. `model(ets = bootstrap_iid(ETS(value)))`, in which case
+  `model()`, e.g. `model(ets = simulate_bootstrap_iid(ETS(value)))`, in which case
   each series is fitted and wrapped independently (not jointly).
 * Model combinations work with the modifiers. Combinations of simulated or
   bootstrapped models are forecast from the combined sample paths (rather
   than a degenerate distribution), and bootstrapping a combination (e.g.
-  `bootstrap_iid((ets + arima)/2)`) resamples the residuals of each of its
+  `simulate_bootstrap_iid((ets + arima)/2)`) resamples the residuals of each of its
   models at the same time points. A combination is no longer modified by the
   modifiers of its first model.
 * Added the experimental `conformal_scp()` for producing forecast
@@ -246,7 +246,7 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   bottom-up reconciliation, rather than an error. This includes the default
   `split = 1` for hierarchies with a single level below the total.
 * Fixed `reconcile_td()` and `reconcile_mo()` reconciliation collapsing sample path
-  forecasts (e.g. from `simulate_iid()`) to degenerate distributions (#408).
+  forecasts (e.g. from `simulate_analytical_iid()`) to degenerate distributions (#408).
   Only the distributions of the series being disaggregated (the top or split
   level) need to be normal or sample paths, so they no longer collapse when
   other series have different distributions.
@@ -297,7 +297,7 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 * Fixed `autolayer()` for tsibble data using the fable method when ggtime isn't
   installed.
 * Block bootstrapped innovations (from `generate(bootstrap_block_size = )`,
-  now `bootstrap_block()`) no longer join residuals across missing values, and
+  now `simulate_bootstrap_block()`) no longer join residuals across missing values, and
   bootstrapped innovations for multivariate models are now centred on the mean
   residual of each response.
 

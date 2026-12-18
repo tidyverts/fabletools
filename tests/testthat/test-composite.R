@@ -142,10 +142,10 @@ test_that("composite models nest", {
   )
 
   # Bootstrapping a composite samples all of its models jointly
-  boot <- mutate(fit, zero = bootstrap_iid(dcmp - dcmp, times = 10))
-  expect_s3_class(boot$zero$dcmp$season_adjust[[1]], "mdl_bootstrap_iid")
+  boot <- mutate(fit, zero = simulate_bootstrap_iid(dcmp - dcmp, times = 10))
+  expect_s3_class(boot$zero$dcmp$season_adjust[[1]], "mdl_simulate_bootstrap_iid")
   # The decomposition isn't forecast, and so isn't bootstrapped
-  expect_false(inherits(boot$zero$dcmp$dcmp[[1]], "mdl_bootstrap_iid"))
+  expect_false(inherits(boot$zero$dcmp$dcmp[[1]], "mdl_simulate_bootstrap_iid"))
   sim <- generate(select(boot, zero), h = 3, times = 2)
   expect_equal(sim$.sim, rep(0, 6))
 })

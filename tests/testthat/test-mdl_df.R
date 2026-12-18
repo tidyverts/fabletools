@@ -246,7 +246,7 @@ test_that("modifiers applied to model data frames", {
     mutate(grp = cbind(ets, lm))
 
   # Independent modifiers are applied to each model of the model data frame
-  sim <- mutate(mbl_grp, grp = simulate_iid(grp, times = 10))
+  sim <- mutate(mbl_grp, grp = simulate_analytical_iid(grp, times = 10))
   expect_true(is_mdl_df(sim$grp))
   expect_s3_class(sim$grp$ets[[1]], "mdl_ts_sim")
   expect_s3_class(sim$grp$lm[[1]], "mdl_ts_sim")
@@ -257,8 +257,8 @@ test_that("modifiers applied to model data frames", {
   expect_s3_class(cnf$grp$ets[[1]], "mdl_conformal_scp")
   expect_s3_class(cnf$grp$lm[[1]], "mdl_conformal_scp")
 
-  boot <- mutate(mbl_grp, grp = cbind(ets = bootstrap_iid(ets, times = 10), lm))
-  expect_s3_class(boot$grp$ets, "mdl_lst_bootstrap_iid")
+  boot <- mutate(mbl_grp, grp = cbind(ets = simulate_bootstrap_iid(ets, times = 10), lm))
+  expect_s3_class(boot$grp$ets, "mdl_lst_simulate_bootstrap_iid")
   expect_equal(NROW(forecast(boot, h = 2)), 2 * 4 * 2)
 
   # Reconciliation applies to each model column of a model data frame
@@ -267,7 +267,7 @@ test_that("modifiers applied to model data frames", {
   expect_error(reconcile_mint(mbl_complex), "not to a mable")
 
   # Modifiers can't be applied to a mable
-  expect_error(simulate_iid(mbl_complex), "not to a mable")
+  expect_error(simulate_analytical_iid(mbl_complex), "not to a mable")
 })
 
 test_that("bootstrapping a model data frame samples jointly across all of its models", {
@@ -281,7 +281,7 @@ test_that("bootstrapping a model data frame samples jointly across all of its mo
     lapply(fabletools:::model_list(grp), attr, "bootstrap_draws")
   }
 
-  for (modifier in list(bootstrap_iid, bootstrap_block)) {
+  for (modifier in list(simulate_bootstrap_iid, simulate_bootstrap_block)) {
     fit <- mutate(mbl_grp, grp = modifier(grp, times = 10))
     expect_s3_class(fit$grp, "mdl_df")
     expect_s3_class(fit$grp$ets[[1]], "mdl_ts_sim")
@@ -302,7 +302,7 @@ test_that("bootstrapping a model data frame samples jointly across all of its mo
   fit <- two_id %>%
     model(a = fable::ETS(value ~ error("A") + trend("N") + season("A"))) %>%
     mutate(b = a) %>%
-    transmute(grp = bootstrap_iid(cbind(a, b), times = 5))
+    transmute(grp = simulate_bootstrap_iid(cbind(a, b), times = 5))
   set.seed(1)
   gen <- generate(fit, h = 3, times = 5)
   sims <- split(gen$.sim, list(gen$id, gen$.model))
@@ -316,9 +316,9 @@ test_that("bootstrapping a model data frame samples jointly across all of its mo
       ses = fable::ETS(value ~ error("A") + trend("N") + season("N")),
       snaive = fable::SNAIVE(value)
     ) %>%
-    transmute(grp = bootstrap_iid(cbind(ses = reconcile_mint(ses), snaive = bootstrap_block(snaive)), times = 10))
+    transmute(grp = simulate_bootstrap_iid(cbind(ses = reconcile_mint(ses), snaive = simulate_bootstrap_block(snaive)), times = 10))
   expect_s3_class(fit$grp$ses, "mdl_lst_reconcile_mint")
-  expect_s3_class(fit$grp$snaive, "mdl_lst_bootstrap_block")
+  expect_s3_class(fit$grp$snaive, "mdl_lst_simulate_bootstrap_block")
   # The seasonal naive residuals start a year later
   expect_warning(draws <- group_draws(fit$grp), "overlapping period")
   expect_length(draws, 6)
@@ -330,7 +330,7 @@ test_that("bootstrapping a model data frame samples jointly across all of its mo
   expect_equal(tot, as.numeric(btm))
 
   # Model data frames modified differently can't be combined
-  boot <- mutate(mbl_grp, grp = bootstrap_iid(grp))
-  expect_s3_class(vctrs::vec_rbind(boot$grp[1, ], boot$grp[2, ]), "mdl_df_bootstrap_iid")
+  boot <- mutate(mbl_grp, grp = simulate_bootstrap_iid(grp))
+  expect_s3_class(vctrs::vec_rbind(boot$grp[1, ], boot$grp[2, ]), "mdl_df_simulate_bootstrap_iid")
   expect_error(vctrs::vec_rbind(boot$grp[1, ], mbl_grp$grp[2, ]), "different modifiers")
 })

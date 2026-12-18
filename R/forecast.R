@@ -17,7 +17,7 @@
 #' @param new_data A `tsibble` containing future information used to forecast.
 #' The future values of regressors can be distributions (such as the forecasts
 #' of a regressor from an earlier fable). Models forecast from sample paths
-#' (such as those modified by [simulate_iid()] or [bootstrap_iid()]) simulate
+#' (such as those modified by [simulate_analytical_iid()] or [simulate_bootstrap_iid()]) simulate
 #' each path from a draw of the distributions, drawing the samples of sample
 #' distributions in order so that the sample paths of earlier forecasts are
 #' kept. Other models are forecast from the means of the distributions, with a
@@ -28,12 +28,12 @@
 #' time series with no exogenous regressors). This can be a number of steps, or
 #' text such as `"1 year"` for the number of steps covering that calendar
 #' period after the end of the data.
-#' @param simulate `r lifecycle::badge('deprecated')` Please use [simulate_iid()] to wrap the model instead.
-#' @param bootstrap `r lifecycle::badge('deprecated')` Please use [bootstrap_iid()] or [bootstrap_block()] to wrap the model instead.
+#' @param simulate `r lifecycle::badge('deprecated')` Please use [simulate_analytical_iid()] to wrap the model instead.
+#' @param bootstrap `r lifecycle::badge('deprecated')` Please use [simulate_bootstrap_iid()] or [simulate_bootstrap_block()] to wrap the model instead.
 #' @param times `r lifecycle::badge('deprecated')` The number of sample paths
 #' for the deprecated `simulate` and `bootstrap` arguments. Please use the
-#' `times` argument of [simulate_iid()], [bootstrap_iid()] or
-#' [bootstrap_block()] instead, which this doesn't change.
+#' `times` argument of [simulate_analytical_iid()], [simulate_bootstrap_iid()] or
+#' [simulate_bootstrap_block()] instead, which this doesn't change.
 #' @param point_forecast The point forecast measure(s) which should be returned 
 #' in the resulting fable. Specified as a named list of functions which accept
 #' a distribution and return a vector. To compute forecast medians, you can use
@@ -119,7 +119,7 @@ forecast.mbl_df <- function(object, new_data = NULL, h = NULL,
     if (!isTRUE(dots$simulate) && !isTRUE(dots$bootstrap)) {
       lifecycle::deprecate_warn(
         "1.0.0", "forecast(times = )",
-        details = "Set the number of sample paths with the `times` argument of `simulate_iid()`, `bootstrap_iid()` or `bootstrap_block()`, which `times` doesn't change.",
+        details = "Set the number of sample paths with the `times` argument of `simulate_analytical_iid()`, `simulate_bootstrap_iid()` or `simulate_bootstrap_block()`, which `times` doesn't change.",
         user_env = caller_env()
       )
     } else {
@@ -217,20 +217,20 @@ deprecated_sim_modifier <- function(dots, fn, user_env = caller_env(2), call = c
   lifecycle::deprecate_warn(
     "1.0.0",
     sprintf("%s(%s = )", fn, if (bootstrap) "bootstrap" else "simulate"),
-    if (!bootstrap) "simulate_iid()" else if (block_size > 1) "bootstrap_block()" else "bootstrap_iid()",
+    if (!bootstrap) "simulate_analytical_iid()" else if (block_size > 1) "simulate_bootstrap_block()" else "simulate_bootstrap_iid()",
     details = sprintf(
       "Modify the model within `mutate()` instead, e.g. `mutate(fit, ets = %s(ets))`.",
-      if (!bootstrap) "simulate_iid" else if (block_size > 1) "bootstrap_block" else "bootstrap_iid"
+      if (!bootstrap) "simulate_analytical_iid" else if (block_size > 1) "simulate_bootstrap_block" else "simulate_bootstrap_iid"
     ),
     user_env = user_env
   )
   times <- if (fn == "forecast") dots$times %||% 5000 else 5000
   if (!bootstrap) {
-    function(x) simulate_iid(x, times = times)
+    function(x) simulate_analytical_iid(x, times = times)
   } else if (block_size > 1) {
-    function(x) bootstrap_block(x, times = times, block_size = block_size)
+    function(x) simulate_bootstrap_block(x, times = times, block_size = block_size)
   } else {
-    function(x) bootstrap_iid(x, times = times)
+    function(x) simulate_bootstrap_iid(x, times = times)
   }
 }
 
@@ -388,7 +388,7 @@ backtransform_distribution <- function(dist, transformation, data) {
 
   if(!any(vapply(transformation, is_transformed_response, logical(1L)))) return(dist)
   if(length(bt) > 1) {
-    abort("Transformations of multivariate forecasts distributions are not supported, use `simulate_iid()` or `bootstrap_iid()`.")
+    abort("Transformations of multivariate forecasts distributions are not supported, use `simulate_analytical_iid()` or `simulate_bootstrap_iid()`.")
   }
   if (!anyNA(dist) && identical(unique(stats::family(dist)), "sample")) {
     distributional::dist_sample(

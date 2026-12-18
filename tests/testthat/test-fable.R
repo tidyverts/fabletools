@@ -171,7 +171,7 @@ test_that("forecast() errors for the removed `bias_adjust` argument", {
   mdl <- mbl[[attr(mbl, "model")[1]]][[1]]
   expect_error(forecast(mdl, h = 1, bias_adjust = TRUE), "`bias_adjust` argument")
   expect_error(
-    forecast(simulate_iid(mdl, times = 2), h = 1, bias_adjust = TRUE),
+    forecast(simulate_analytical_iid(mdl, times = 2), h = 1, bias_adjust = TRUE),
     "`bias_adjust` argument"
   )
 })

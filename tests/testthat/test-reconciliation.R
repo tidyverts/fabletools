@@ -288,7 +288,7 @@ test_that("top_down and middle_out reconcile sample paths (#408)", {
 
   fc_tbl <- sim_hts |>
     model(snaive = fable::SNAIVE(sales)) |>
-    mutate(snaive = simulate_iid(snaive, times = 100)) |>
+    mutate(snaive = simulate_analytical_iid(snaive, times = 100)) |>
     mutate(td = reconcile_td(snaive), mo = reconcile_mo(snaive)) |>
     forecast(h = 3) |>
     dplyr::filter(.model != "snaive") |>
@@ -387,7 +387,7 @@ test_that("top_down and middle_out disaggregate the distributions of their top l
 
   # Sample paths below the top level don't change normal top level forecasts
   is_top <- is_aggregated(fit$category)
-  fit$snaive[!is_top] <- simulate_iid(fit$snaive[!is_top], times = 10)
+  fit$snaive[!is_top] <- simulate_analytical_iid(fit$snaive[!is_top], times = 10)
   fc <- fit |>
     mutate(td = reconcile_td(snaive)) |>
     forecast(h = 2)
@@ -398,7 +398,7 @@ test_that("top_down and middle_out disaggregate the distributions of their top l
   # Splitting middle_out at the second level uses the second level distributions
   fit <- model(sim_hts, snaive = fable::SNAIVE(sales))
   is_mid <- !is_aggregated(fit$category) & is_aggregated(fit$sku)
-  fit$snaive[!is_mid] <- simulate_iid(fit$snaive[!is_mid], times = 10)
+  fit$snaive[!is_mid] <- simulate_analytical_iid(fit$snaive[!is_mid], times = 10)
   mo <- fit |>
     mutate(mo = reconcile_mo(snaive, split = 1)) |>
     forecast(h = 2) |>
@@ -463,9 +463,9 @@ test_that("reconcile_*() are model modifiers for columns, model data frames and 
 
   # Nesting specification modifiers in either order
   set.seed(1)
-  a <- agg %>% model(m = bootstrap_iid(reconcile_bu(ets()), times = 20)) %>% forecast(h = 3)
+  a <- agg %>% model(m = simulate_bootstrap_iid(reconcile_bu(ets()), times = 20)) %>% forecast(h = 3)
   set.seed(1)
-  b <- agg %>% model(m = reconcile_bu(bootstrap_iid(ets(), times = 20))) %>% forecast(h = 3)
+  b <- agg %>% model(m = reconcile_bu(simulate_bootstrap_iid(ets(), times = 20))) %>% forecast(h = 3)
   expect_equal(a, b)
   expect_true(all(stats::family(a$value) == "sample"))
   tot <- a$.mean[is_aggregated(a$key)]

@@ -7,7 +7,7 @@
 # data frame is a composite when its models depend on each other with a single
 # output (see `mdl_df_outputs()`), combining into a conditional model. In a
 # mable, its model columns are shown as its parts (such as `dcmp$dcmp
-# $season_adjust $season_year`), and modifiers (such as `bootstrap_iid()`)
+# $season_adjust $season_year`), and modifiers (such as `simulate_bootstrap_iid()`)
 # apply to its parts jointly as for any other model data frame.
 #
 # Unlike other model data frames, results computed from a composite (such as
@@ -19,7 +19,7 @@
 # Attributes common to composites:
 # * `spec`: the composite's model specification, if it was estimated from one.
 #   It is the specification of each combined model, so modifiers of the
-#   specification (such as `bootstrap_iid(decomposition_model(...))`) modify
+#   specification (such as `simulate_bootstrap_iid(decomposition_model(...))`) modify
 #   each combined model, independently across series.
 
 new_composite <- function(x, class, ...) {
@@ -192,7 +192,7 @@ spec_call_name <- function(expr, x) {
   if (!inherits(x, "mdl_spec") || is_composite_spec(x) || !is_call(expr)) return(NULL)
   fn <- call_name(expr)
   if (is.null(fn)) return(NULL)
-  if (fn %in% c("bootstrap_iid", "bootstrap_block", "simulate_iid", "conformal_scp") &&
+  if (fn %in% c("simulate_bootstrap_iid", "simulate_bootstrap_block", "simulate_analytical_iid", "conformal_scp") &&
       length(expr) > 1) {
     return(spec_call_name(expr[[2]], x))
   }

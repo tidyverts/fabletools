@@ -175,7 +175,7 @@ test_that("model combinations with modified models", {
   fit <- us_deaths_tr %>%
     model(
       a = fable::SNAIVE(value),
-      a_spec = bootstrap_iid(fable::SNAIVE(value), times = 50),
+      a_spec = simulate_bootstrap_iid(fable::SNAIVE(value), times = 50),
       b = fable::RW(value ~ drift())
     )
 
@@ -184,11 +184,11 @@ test_that("model combinations with modified models", {
   cmbn <- mutate(fit, c1 = (a_spec + b) / 2, c2 = (b + a_spec) / 2)
   expect_identical(class(composite_row(cmbn$c1, 1)), "mdl_ts")
   expect_identical(class(composite_row(cmbn$c2, 1)), "mdl_ts")
-  expect_s3_class(cmbn$c1$a_spec[[1]], "mdl_bootstrap_iid")
+  expect_s3_class(cmbn$c1$a_spec[[1]], "mdl_simulate_bootstrap_iid")
 
   # Combinations with a simulated model are combined from sample paths
   cmbn <- fit %>%
-    mutate(a = bootstrap_iid(a, times = 50)) %>%
+    mutate(a = simulate_bootstrap_iid(a, times = 50)) %>%
     mutate(c1 = (a + b) / 2, c2 = (b + a) / 2, c3 = (a_spec + b) / 2)
   fc <- forecast(select(cmbn, c1, c2, c3), h = 3)
   expect_true(all(stats::family(fc$value) == "sample"))
@@ -197,10 +197,10 @@ test_that("model combinations with modified models", {
 
   # Bootstrapping a combination resamples its models' residuals at the same
   # time points
-  cmbn <- mutate(fit, c = bootstrap_iid(a - a, times = 10))
+  cmbn <- mutate(fit, c = simulate_bootstrap_iid(a - a, times = 10))
   gen <- generate(select(cmbn, c), h = 3, times = 5)
   expect_equal(gen$.sim, rep(0, 15))
-  cmbn <- mutate(fit, c = bootstrap_block(a - a, times = 10, block_size = 3))
+  cmbn <- mutate(fit, c = simulate_bootstrap_block(a - a, times = 10, block_size = 3))
   gen <- generate(select(cmbn, c), h = 3, times = 5)
   expect_equal(gen$.sim, rep(0, 15))
 

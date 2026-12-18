@@ -1,23 +1,23 @@
 context("test-bootstrap")
 
-test_that("bootstrap_iid / bootstrap_block / simulate_iid", {
+test_that("simulate_bootstrap_iid / simulate_bootstrap_block / simulate_analytical_iid", {
   skip_if_not_installed("fable")
 
   set.seed(1)
   fc_bi <- mbl %>%
-    mutate(ets = bootstrap_iid(ets, times = 100)) %>%
+    mutate(ets = simulate_bootstrap_iid(ets, times = 100)) %>%
     forecast(h = 12)
   expect_true(all(stats::family(fc_bi$value) == "sample"))
   expect_equal(unique(lengths(distributional::parameters(fc_bi$value)$x)), 100)
 
   fc_bb <- mbl %>%
-    mutate(ets = bootstrap_block(ets, times = 100)) %>%
+    mutate(ets = simulate_bootstrap_block(ets, times = 100)) %>%
     forecast(h = 12)
   expect_true(all(stats::family(fc_bb$value) == "sample"))
   expect_equal(unique(lengths(distributional::parameters(fc_bb$value)$x)), 100)
 
   fc_sp <- mbl %>%
-    mutate(ets = simulate_iid(ets, times = 100)) %>%
+    mutate(ets = simulate_analytical_iid(ets, times = 100)) %>%
     forecast(h = 12)
   expect_true(all(stats::family(fc_sp$value) == "sample"))
   expect_equal(unique(lengths(distributional::parameters(fc_sp$value)$x)), 100)
@@ -31,7 +31,7 @@ test_that("bootstrap_* modifiers work on mdl_lst columns (multiple series/models
   skip_if_not_installed("fable")
 
   fc_multi <- mbl_multi %>%
-    mutate(ets = bootstrap_iid(ets, times = 50)) %>%
+    mutate(ets = simulate_bootstrap_iid(ets, times = 50)) %>%
     forecast(h = 12)
   expect_true(all(stats::family(fc_multi$value) == "sample"))
   expect_equal(n_keys(fc_multi), 2)
@@ -39,8 +39,8 @@ test_that("bootstrap_* modifiers work on mdl_lst columns (multiple series/models
   # Each model column is modified independently.
   fc_mix <- mbl_complex %>%
     mutate(
-      ets = bootstrap_iid(ets, times = 50),
-      lm = simulate_iid(lm, times = 50)
+      ets = simulate_bootstrap_iid(ets, times = 50),
+      lm = simulate_analytical_iid(lm, times = 50)
     ) %>%
     forecast(h = 12)
   expect_true(all(stats::family(fc_mix$value) == "sample"))
@@ -56,12 +56,12 @@ test_that("bootstrapped forecasts reconcile jointly (dist_sample branch)", {
     model(snaive = fable::SNAIVE(value))
 
   reconciled <- fit_agg %>%
-    mutate(snaive = min_trace(bootstrap_iid(snaive, times = 100)))
+    mutate(snaive = min_trace(simulate_bootstrap_iid(snaive, times = 100)))
 
-  # min_trace() must preserve the mdl_lst_bootstrap_iid class so
+  # min_trace() must preserve the mdl_lst_simulate_bootstrap_iid class so
   # forecast.mdl_lst_reconcile_mint()'s NextMethod() reaches the joint bootstrap
   # forecast method instead of independent per-series sampling.
-  expect_true(inherits(reconciled$snaive, "mdl_lst_bootstrap_iid"))
+  expect_true(inherits(reconciled$snaive, "mdl_lst_simulate_bootstrap_iid"))
 
   fc_agg <- reconciled %>% forecast()
 
@@ -93,16 +93,16 @@ test_that("modifiers keep the reconciliation of a model column, in either order"
   }
   # Base bootstrapped forecasts aren't coherent
   set.seed(1)
-  fc_base <- forecast(select(fit_agg, -snaive) %>% mutate(ses = bootstrap_iid(ses, times = 50)), h = 3)
+  fc_base <- forecast(select(fit_agg, -snaive) %>% mutate(ses = simulate_bootstrap_iid(ses, times = 50)), h = 3)
   expect_false(is_coherent(fc_base))
   fc_base <- forecast(select(fit_agg, -ses) %>% mutate(snaive = conformal_scp(snaive, 50, 10)), h = 3)
   expect_false(is_coherent(fc_base))
 
   modifiers <- list(
-    ses = function(x) bootstrap_iid(reconcile_mint(x), times = 50),
-    ses = function(x) reconcile_mint(bootstrap_iid(x, times = 50)),
-    ses = function(x) bootstrap_block(reconcile_bu(x), times = 50, block_size = 3),
-    ses = function(x) simulate_iid(reconcile_mint(x), times = 50),
+    ses = function(x) simulate_bootstrap_iid(reconcile_mint(x), times = 50),
+    ses = function(x) reconcile_mint(simulate_bootstrap_iid(x, times = 50)),
+    ses = function(x) simulate_bootstrap_block(reconcile_bu(x), times = 50, block_size = 3),
+    ses = function(x) simulate_analytical_iid(reconcile_mint(x), times = 50),
     snaive = function(x) conformal_scp(reconcile_bu(x), n_quantiles = 50, min_calibration = 10)
   )
   for (i in seq_along(modifiers)) {
@@ -118,9 +118,9 @@ test_that("modifiers keep the reconciliation of a model column, in either order"
   # The same draws are used for either order
   fit <- select(fit_agg, -snaive)
   set.seed(1)
-  fc1 <- forecast(mutate(fit, ses = bootstrap_iid(reconcile_mint(ses), times = 50)), h = 3)
+  fc1 <- forecast(mutate(fit, ses = simulate_bootstrap_iid(reconcile_mint(ses), times = 50)), h = 3)
   set.seed(1)
-  fc2 <- forecast(mutate(fit, ses = reconcile_mint(bootstrap_iid(ses, times = 50))), h = 3)
+  fc2 <- forecast(mutate(fit, ses = reconcile_mint(simulate_bootstrap_iid(ses, times = 50))), h = 3)
   expect_equal(fc1, fc2)
 })
 
@@ -129,46 +129,46 @@ test_that("modifiers can be nested", {
 
   m <- mbl$ets[[1]]
   # Wrapping again with the same modifier replaces its settings
-  expect_identical(class(simulate_iid(simulate_iid(m, times = 10), times = 20)), c("mdl_ts_sim", "mdl_ts"))
-  expect_identical(simulate_iid(simulate_iid(m, times = 10), times = 20) %@% "times", 20)
+  expect_identical(class(simulate_analytical_iid(simulate_analytical_iid(m, times = 10), times = 20)), c("mdl_ts_sim", "mdl_ts"))
+  expect_identical(simulate_analytical_iid(simulate_analytical_iid(m, times = 10), times = 20) %@% "times", 20)
   expect_identical(
-    class(bootstrap_iid(bootstrap_iid(mbl$ets))),
-    class(bootstrap_iid(mbl$ets))
+    class(simulate_bootstrap_iid(simulate_bootstrap_iid(mbl$ets))),
+    class(simulate_bootstrap_iid(mbl$ets))
   )
 
   # The outer simulation modifier sets the number of paths, and the outermost
   # bootstrap modifier how innovations are drawn
   set.seed(1)
-  fc <- forecast(simulate_iid(bootstrap_iid(m, times = 10), times = 20), h = 2)
+  fc <- forecast(simulate_analytical_iid(simulate_bootstrap_iid(m, times = 10), times = 20), h = 2)
   expect_equal(unique(lengths(distributional::parameters(fc)$x)), 20)
   set.seed(1)
-  fc_boot <- forecast(bootstrap_iid(m, times = 20), h = 2)
+  fc_boot <- forecast(simulate_bootstrap_iid(m, times = 20), h = 2)
   expect_equal(fc, fc_boot)
   set.seed(1)
-  fc <- forecast(bootstrap_iid(bootstrap_block(m, times = 10, block_size = 3), times = 20), h = 2)
+  fc <- forecast(simulate_bootstrap_iid(simulate_bootstrap_block(m, times = 10, block_size = 3), times = 20), h = 2)
   expect_equal(fc, fc_boot)
 
   # Conformal prediction adjusts the forecasts of the model it wraps, whichever
   # is wrapped first, while bootstrapping still applies to generate().
   short <- model(utils::head(us_deaths_tr, 36), naive = fable::NAIVE(value))$naive[[1]]
   fc_cnf <- forecast(conformal_scp(short, n_quantiles = 50, min_calibration = 10), h = 2)
-  cnf_boot <- conformal_scp(bootstrap_iid(short), n_quantiles = 50, min_calibration = 10)
-  boot_cnf <- bootstrap_iid(conformal_scp(short, n_quantiles = 50, min_calibration = 10))
+  cnf_boot <- conformal_scp(simulate_bootstrap_iid(short), n_quantiles = 50, min_calibration = 10)
+  boot_cnf <- simulate_bootstrap_iid(conformal_scp(short, n_quantiles = 50, min_calibration = 10))
   expect_identical(class(cnf_boot), class(boot_cnf))
   expect_equal(forecast(cnf_boot, h = 2), fc_cnf)
   expect_equal(forecast(boot_cnf, h = 2), fc_cnf)
   set.seed(1)
   gen <- generate(boot_cnf, h = 2, times = 3)
   set.seed(1)
-  expect_equal(gen, generate(bootstrap_iid(short), h = 2, times = 3))
+  expect_equal(gen, generate(simulate_bootstrap_iid(short), h = 2, times = 3))
 
   # Modifiers wrap models
-  expect_error(bootstrap_iid(1), "must be applied to a model column")
-  expect_error(simulate_iid(list()), "must be applied to a model column")
+  expect_error(simulate_bootstrap_iid(1), "must be applied to a model column")
+  expect_error(simulate_analytical_iid(list()), "must be applied to a model column")
   expect_error(conformal_scp("ets"), "must be applied to a model column")
 })
 
-test_that("bootstrap_iid/bootstrap_block sample jointly across series in a mdl_lst", {
+test_that("simulate_bootstrap_iid/simulate_bootstrap_block sample jointly across series in a mdl_lst", {
   skip_if_not_installed("fable")
 
   # Identical series share identical residuals, so a joint bootstrap draw
@@ -181,7 +181,7 @@ test_that("bootstrap_iid/bootstrap_block sample jointly across series in a mdl_l
 
   set.seed(1)
   fc_joint <- mbl_two_id %>%
-    mutate(ets = bootstrap_iid(ets, times = 20)) %>%
+    mutate(ets = simulate_bootstrap_iid(ets, times = 20)) %>%
     forecast(h = 6)
   paths_a <- distributional::parameters(dplyr::filter(fc_joint, id == "A")$value)$x
   paths_b <- distributional::parameters(dplyr::filter(fc_joint, id == "B")$value)$x
@@ -189,7 +189,7 @@ test_that("bootstrap_iid/bootstrap_block sample jointly across series in a mdl_l
 
   set.seed(1)
   fc_joint_block <- mbl_two_id %>%
-    mutate(ets = bootstrap_block(ets, times = 20)) %>%
+    mutate(ets = simulate_bootstrap_block(ets, times = 20)) %>%
     forecast(h = 6)
   paths_a <- distributional::parameters(dplyr::filter(fc_joint_block, id == "A")$value)$x
   paths_b <- distributional::parameters(dplyr::filter(fc_joint_block, id == "B")$value)$x
@@ -197,8 +197,8 @@ test_that("bootstrap_iid/bootstrap_block sample jointly across series in a mdl_l
 
   # Contrast: independent bootstrapping should not give identical paths.
   set.seed(1)
-  fc_a <- forecast(bootstrap_iid(mbl_two_id$ets[[1]], times = 20), h = 6)
-  fc_b <- forecast(bootstrap_iid(mbl_two_id$ets[[2]], times = 20), h = 6)
+  fc_a <- forecast(simulate_bootstrap_iid(mbl_two_id$ets[[1]], times = 20), h = 6)
+  fc_b <- forecast(simulate_bootstrap_iid(mbl_two_id$ets[[2]], times = 20), h = 6)
   paths_a <- distributional::parameters(fc_a)$x
   paths_b <- distributional::parameters(fc_b)$x
   expect_false(all(mapply(identical, paths_a, paths_b)))
@@ -214,7 +214,7 @@ test_that("joint bootstrap warns and restricts to the overlapping time domain", 
   mbl_trunc <- two_id_trunc %>% model(ets = fable::ETS(value))
 
   expect_warning(
-    fc <- mbl_trunc %>% mutate(ets = bootstrap_iid(ets, times = 20)) %>% forecast(h = 6),
+    fc <- mbl_trunc %>% mutate(ets = simulate_bootstrap_iid(ets, times = 20)) %>% forecast(h = 6),
     "overlapping period"
   )
   expect_equal(nrow(fc), 12)
@@ -233,7 +233,7 @@ test_that("joint bootstrap leaves out NULL models", {
   fit <- suppressWarnings(model(dt, ets = fable::ETS(value)))
   expect_equal(is_null_model(fit$ets), c(FALSE, TRUE))
 
-  for (modifier in list(bootstrap_iid, bootstrap_block, conformal_scp)) {
+  for (modifier in list(simulate_bootstrap_iid, simulate_bootstrap_block, conformal_scp)) {
     fc <- fit %>%
       mutate(ets = modifier(ets, 10)) %>%
       forecast(h = 3)
@@ -258,20 +258,20 @@ test_that("joint bootstrap aborts without enough shared residuals", {
   # No time points in common
   fit <- split_series("1975 Jan", "1975 Jan")
   expect_error(
-    fit %>% mutate(ets = bootstrap_iid(ets, times = 10)) %>% forecast(h = 3),
+    fit %>% mutate(ets = simulate_bootstrap_iid(ets, times = 10)) %>% forecast(h = 3),
     "no time points with residuals in common"
   )
 
   # 14 time points in common
   fit <- split_series("1975 Mar", "1974 Jan")
   expect_warning(
-    fc <- fit %>% mutate(ets = bootstrap_block(ets, times = 10, block_size = 12)) %>% forecast(h = 3),
+    fc <- fit %>% mutate(ets = simulate_bootstrap_block(ets, times = 10, block_size = 12)) %>% forecast(h = 3),
     "overlapping period"
   )
   expect_true(all(stats::family(fc$value) == "sample"))
   expect_error(
     suppressWarnings(
-      fit %>% mutate(ets = bootstrap_block(ets, times = 10, block_size = 24)) %>% forecast(h = 3)
+      fit %>% mutate(ets = simulate_bootstrap_block(ets, times = 10, block_size = 24)) %>% forecast(h = 3)
     ),
     "at most 14 consecutive time points"
   )
@@ -284,7 +284,7 @@ test_that("block bootstrap doesn't join residuals across missing values", {
   fit <- model(dt, naive = fable::NAIVE(y))
   # Residuals are missing at times 1 and 5, so blocks of 4 residuals are only
   # within times 6 to 10.
-  mdl <- bootstrap_block(fit$naive[[1]], times = 50, block_size = 4)
+  mdl <- simulate_bootstrap_block(fit$naive[[1]], times = 50, block_size = 4)
   new_data <- fabletools:::replicate_new_data(new_data(dt, 6), 50)
   set.seed(1)
   draws <- fabletools:::bootstrap_draw_times(list(mdl), new_data, block_size = 4)
@@ -292,17 +292,17 @@ test_that("block bootstrap doesn't join residuals across missing values", {
   expect_true(all(draws %in% 6:10))
 
   expect_error(
-    forecast(bootstrap_block(fit$naive[[1]], times = 5, block_size = 6), h = 2),
+    forecast(simulate_bootstrap_block(fit$naive[[1]], times = 5, block_size = 6), h = 2),
     "at most 5 consecutive time points"
   )
 })
 
-test_that("bootstrap_iid/bootstrap_block/simulate_iid apply to a model specification, fitting each series independently", {
+test_that("simulate_bootstrap_iid/simulate_bootstrap_block/simulate_analytical_iid apply to a model specification, fitting each series independently", {
   skip_if_not_installed("fable")
 
   fit_bi <- lung_deaths_long_tr %>%
-    model(ets = bootstrap_iid(fable::ETS(value), times = 20))
-  expect_true(inherits(fit_bi$ets[[1]], "mdl_bootstrap_iid"))
+    model(ets = simulate_bootstrap_iid(fable::ETS(value), times = 20))
+  expect_true(inherits(fit_bi$ets[[1]], "mdl_simulate_bootstrap_iid"))
 
   set.seed(1)
   fc_bi <- fit_bi %>% forecast(h = 6)
@@ -315,13 +315,13 @@ test_that("bootstrap_iid/bootstrap_block/simulate_iid apply to a model specifica
   expect_false(all(mapply(identical, paths_a, paths_b)))
 
   fit_bb <- lung_deaths_long_tr %>%
-    model(ets = bootstrap_block(fable::ETS(value), times = 20))
-  expect_true(inherits(fit_bb$ets[[1]], "mdl_bootstrap_block"))
+    model(ets = simulate_bootstrap_block(fable::ETS(value), times = 20))
+  expect_true(inherits(fit_bb$ets[[1]], "mdl_simulate_bootstrap_block"))
   fc_bb <- fit_bb %>% forecast(h = 6)
   expect_true(all(stats::family(fc_bb$value) == "sample"))
 
   fit_si <- lung_deaths_long_tr %>%
-    model(ets = simulate_iid(fable::ETS(value), times = 20))
+    model(ets = simulate_analytical_iid(fable::ETS(value), times = 20))
   expect_true(inherits(fit_si$ets[[1]], "mdl_ts_sim"))
   fc_si <- fit_si %>% forecast(h = 6)
   expect_true(all(stats::family(fc_si$value) == "sample"))
@@ -336,16 +336,16 @@ test_that("wrapping a model specification leaves the original unchanged", {
 
   spec <- fable::TSLM(value ~ trend() + season())
   spec_class <- class(spec)
-  wrapped_20 <- bootstrap_iid(spec, times = 20)
-  wrapped_30 <- simulate_iid(spec, times = 30)
+  wrapped_20 <- simulate_bootstrap_iid(spec, times = 20)
+  wrapped_30 <- simulate_analytical_iid(spec, times = 30)
   expect_identical(class(spec), spec_class)
   expect_null(attr(spec, "times"))
   expect_identical(wrapped_20 %@% "times", 20)
   expect_identical(wrapped_30 %@% "times", 30)
-  expect_false(inherits(wrapped_30, "mdl_spec_bootstrap_iid"))
+  expect_false(inherits(wrapped_30, "mdl_spec_simulate_bootstrap_iid"))
 
   fit <- model(lung_deaths_long_tr, a = wrapped_20, b = spec)
-  expect_true(inherits(fit$a[[1]], "mdl_bootstrap_iid"))
+  expect_true(inherits(fit$a[[1]], "mdl_simulate_bootstrap_iid"))
   expect_false(inherits(fit$b[[1]], "mdl_ts_sim"))
   # Specials of the copied specification are evaluated for the copy.
   expect_equal(fit$a[[1]]$fit$coef, fit$b[[1]]$fit$coef)
@@ -356,20 +356,20 @@ test_that("deprecated forecast()/generate() bootstrap/simulate arguments still w
 
   lifecycle::expect_deprecated(
     fc <- mbl %>% forecast(h = 12, bootstrap = TRUE, times = 50),
-    "bootstrap_iid"
+    "simulate_bootstrap_iid"
   )
   expect_true(all(stats::family(fc$value) == "sample"))
   expect_equal(unique(lengths(distributional::parameters(fc$value)$x)), 50)
 
   lifecycle::expect_deprecated(
     fc <- mbl %>% forecast(h = 12, simulate = TRUE, times = 50),
-    "simulate_iid"
+    "simulate_analytical_iid"
   )
   expect_true(all(stats::family(fc$value) == "sample"))
 
   lifecycle::expect_deprecated(
     gen <- generate(mbl$ets[[1]], h = 12, times = 3, bootstrap = TRUE),
-    "bootstrap_iid"
+    "simulate_bootstrap_iid"
   )
   expect_equal(NROW(gen), 12 * 3)
 
@@ -377,7 +377,7 @@ test_that("deprecated forecast()/generate() bootstrap/simulate arguments still w
   set.seed(1)
   lifecycle::expect_deprecated(fc <- forecast(mbl_multi, h = 3, bootstrap = TRUE, times = 20))
   set.seed(1)
-  fc_each <- forecast(model(lung_deaths_long_tr, ets = bootstrap_iid(fable::ETS(value), times = 20)), h = 3)
+  fc_each <- forecast(model(lung_deaths_long_tr, ets = simulate_bootstrap_iid(fable::ETS(value), times = 20)), h = 3)
   expect_equal(fc, fc_each)
 })
 
@@ -397,7 +397,7 @@ test_that("deprecated bootstrap_block_size uses a block bootstrap as in fabletoo
   set.seed(1)
   lifecycle::expect_deprecated(
     gen <- generate(mbl, h = 6, times = 4, bootstrap = TRUE, bootstrap_block_size = 3),
-    "bootstrap_block"
+    "simulate_bootstrap_block"
   )
 
   # The block bootstrap of fabletools 0.8.0
@@ -421,7 +421,7 @@ test_that("deprecated bootstrap_block_size uses a block bootstrap as in fabletoo
     fc <- forecast(mbl, h = 6, bootstrap = TRUE, times = 20, bootstrap_block_size = 3)
   )
   set.seed(1)
-  expect_equal(fc, forecast(model(us_deaths_tr, ets = bootstrap_block(fable::ETS(value), 20, 3)), h = 6))
+  expect_equal(fc, forecast(model(us_deaths_tr, ets = simulate_bootstrap_block(fable::ETS(value), 20, 3)), h = 6))
 })
 
 test_that("deprecated arguments are reported as used by the caller", {
@@ -446,7 +446,7 @@ test_that("deprecated arguments are reported as used by the caller", {
 test_that("forecast(times = ) is deprecated and doesn't change a modifier's number of paths", {
   skip_if_not_installed("fable")
 
-  fit <- mutate(mbl, ets = bootstrap_iid(ets, times = 30))
+  fit <- mutate(mbl, ets = simulate_bootstrap_iid(ets, times = 30))
   lifecycle::expect_deprecated(fc <- forecast(fit, h = 2, times = 10), "times")
   expect_equal(unique(lengths(distributional::parameters(fc$value)$x)), 30)
 })
@@ -455,19 +455,19 @@ test_that("modifier arguments are checked", {
   skip_if_not_installed("fable")
 
   for (times in list(0, -1, 1.5, NA, c(10, 20), "10")) {
-    expect_error(bootstrap_iid(mbl$ets, times = times), "`times` must be a single positive whole number")
-    expect_error(simulate_iid(mbl$ets, times = times), "`times` must be a single positive whole number")
+    expect_error(simulate_bootstrap_iid(mbl$ets, times = times), "`times` must be a single positive whole number")
+    expect_error(simulate_analytical_iid(mbl$ets, times = times), "`times` must be a single positive whole number")
   }
-  expect_error(bootstrap_block(mbl$ets, block_size = 0), "`block_size` must be a single positive whole number")
-  expect_error(bootstrap_block(fable::ETS(value), block_size = 2.5), "`block_size` must be a single positive whole number")
+  expect_error(simulate_bootstrap_block(mbl$ets, block_size = 0), "`block_size` must be a single positive whole number")
+  expect_error(simulate_bootstrap_block(fable::ETS(value), block_size = 2.5), "`block_size` must be a single positive whole number")
 
   # The default block size (the seasonal period) is longer than a short series
   fit_short <- model(utils::head(us_deaths_tr, 10), naive = fable::NAIVE(value))
   expect_error(
-    fit_short %>% mutate(naive = bootstrap_block(naive, times = 5)) %>% forecast(h = 2),
+    fit_short %>% mutate(naive = simulate_bootstrap_block(naive, times = 5)) %>% forecast(h = 2),
     "Can't draw blocks of 12 consecutive residuals"
   )
-  fc <- fit_short %>% mutate(naive = bootstrap_block(naive, times = 5, block_size = 3)) %>% forecast(h = 2)
+  fc <- fit_short %>% mutate(naive = simulate_bootstrap_block(naive, times = 5, block_size = 3)) %>% forecast(h = 2)
   expect_true(all(stats::family(fc$value) == "sample"))
 })
 
@@ -475,9 +475,9 @@ test_that("model summaries show the modifiers of a model", {
   skip_if_not_installed("fable")
 
   m <- mbl$ets[[1]]
-  expect_identical(model_sum(simulate_iid(m)), "simulate_iid(ETS(M,N,M))")
-  expect_identical(model_sum(bootstrap_iid(m)), "bootstrap_iid(ETS(M,N,M))")
-  expect_identical(model_sum(bootstrap_block(simulate_iid(m))), "bootstrap_block(ETS(M,N,M))")
-  expect_identical(model_sum(conformal_scp(bootstrap_iid(m))), "conformal_scp(bootstrap_iid(ETS(M,N,M)))")
-  expect_identical(format(bootstrap_iid(mbl$ets)), "<bootstrap_iid(ETS(M,N,M))>")
+  expect_identical(model_sum(simulate_analytical_iid(m)), "simulate_analytical_iid(ETS(M,N,M))")
+  expect_identical(model_sum(simulate_bootstrap_iid(m)), "simulate_bootstrap_iid(ETS(M,N,M))")
+  expect_identical(model_sum(simulate_bootstrap_block(simulate_analytical_iid(m))), "simulate_bootstrap_block(ETS(M,N,M))")
+  expect_identical(model_sum(conformal_scp(simulate_bootstrap_iid(m))), "conformal_scp(simulate_bootstrap_iid(ETS(M,N,M)))")
+  expect_identical(format(simulate_bootstrap_iid(mbl$ets)), "<simulate_bootstrap_iid(ETS(M,N,M))>")
 })

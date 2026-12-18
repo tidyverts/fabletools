@@ -102,8 +102,8 @@ reference:
   desc: >
     Modify how forecasts are produced from fitted models, such as with bootstrapping, simulation or conformal prediction.
   contents:
-    - bootstrap_iid
-    - simulate_iid
+    - simulate_bootstrap_iid
+    - simulate_analytical_iid
     - conformal_scp
 - subtitle: Forecast reconciliation
   desc: >

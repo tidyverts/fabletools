@@ -1,5 +1,5 @@
 # Modifiers changing how a model simulates sample paths, and forecasts from them
-mdl_sim_classes <- c("mdl_bootstrap_iid", "mdl_bootstrap_block", "mdl_ts_sim")
+mdl_sim_classes <- c("mdl_simulate_bootstrap_iid", "mdl_simulate_bootstrap_block", "mdl_ts_sim")
 
 # Modifiers adjusting a model's forecasts, which are kept outside of the
 # modifiers above so that they apply whichever is wrapped first.
@@ -74,8 +74,8 @@ check_count <- function(x, arg = caller_arg(x), call = caller_env(), allow_null 
 # modifier decides how innovations are drawn).
 #' @export
 model_sum.mdl_ts_sim <- function(x){
-  boot <- intersect(class(x), c("mdl_bootstrap_iid", "mdl_bootstrap_block"))
-  fn <- if (length(boot)) sub("^mdl_", "", boot[1]) else "simulate_iid"
+  boot <- intersect(class(x), c("mdl_simulate_bootstrap_iid", "mdl_simulate_bootstrap_block"))
+  fn <- if (length(boot)) sub("^mdl_", "", boot[1]) else "simulate_analytical_iid"
   paste0(fn, "(", model_sum(x[["fit"]]), ")")
 }
 

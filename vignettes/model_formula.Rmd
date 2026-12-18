@@ -140,11 +140,11 @@ fit <- lung_deaths_wide |>
 fit
 ```
 
-Each response is back-transformed separately. Multivariate forecast distributions can't yet be back-transformed directly, so forecasts from a transformed multivariate model are produced from simulated sample paths using `simulate_iid()`.
+Each response is back-transformed separately. Multivariate forecast distributions can't yet be back-transformed directly, so forecasts from a transformed multivariate model are produced from simulated sample paths using `simulate_analytical_iid()`.
 
 ```{r}
 fit |>
-  mutate(var = simulate_iid(var)) |>
+  mutate(var = simulate_analytical_iid(var)) |>
   forecast(h = 3)
 ```
 

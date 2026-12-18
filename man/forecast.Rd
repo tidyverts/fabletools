@@ -30,7 +30,7 @@
 \item{new_data}{A \code{tsibble} containing future information used to forecast.
 The future values of regressors can be distributions (such as the forecasts
 of a regressor from an earlier fable). Models forecast from sample paths
-(such as those modified by \code{\link[=simulate_iid]{simulate_iid()}} or \code{\link[=bootstrap_iid]{bootstrap_iid()}}) simulate
+(such as those modified by \code{\link[=simulate_analytical_iid]{simulate_analytical_iid()}} or \code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}}) simulate
 each path from a draw of the distributions, drawing the samples of sample
 distributions in order so that the sample paths of earlier forecasts are
 kept. Other models are forecast from the means of the distributions, with a
@@ -50,14 +50,14 @@ a distribution and return a vector. To compute forecast medians, you can use
 
 \item{...}{Additional arguments for forecast model methods.}
 
-\item{simulate}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Please use \code{\link[=simulate_iid]{simulate_iid()}} to wrap the model instead.}
+\item{simulate}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Please use \code{\link[=simulate_analytical_iid]{simulate_analytical_iid()}} to wrap the model instead.}
 
-\item{bootstrap}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Please use \code{\link[=bootstrap_iid]{bootstrap_iid()}} or \code{\link[=bootstrap_block]{bootstrap_block()}} to wrap the model instead.}
+\item{bootstrap}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Please use \code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}} or \code{\link[=simulate_bootstrap_block]{simulate_bootstrap_block()}} to wrap the model instead.}
 
 \item{times}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} The number of sample paths
 for the deprecated \code{simulate} and \code{bootstrap} arguments. Please use the
-\code{times} argument of \code{\link[=simulate_iid]{simulate_iid()}}, \code{\link[=bootstrap_iid]{bootstrap_iid()}} or
-\code{\link[=bootstrap_block]{bootstrap_block()}} instead, which this doesn't change.}
+\code{times} argument of \code{\link[=simulate_analytical_iid]{simulate_analytical_iid()}}, \code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}} or
+\code{\link[=simulate_bootstrap_block]{simulate_bootstrap_block()}} instead, which this doesn't change.}
 }
 \value{
 For a model, its forecast distribution with one value for each future time

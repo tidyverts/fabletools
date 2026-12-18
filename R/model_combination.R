@@ -398,7 +398,7 @@ term_sims <- function(m, new_data, ...) {
     sim <- generate(m, new_data = new_data, ...)
     return(list(sims = list(sim_values(sim)), regressors = sim_regressors(sim, new_data)))
   }
-  if(inherits(m, c("mdl_bootstrap_iid", "mdl_bootstrap_block"))) {
+  if(inherits(m, c("mdl_simulate_bootstrap_iid", "mdl_simulate_bootstrap_block"))) {
     m <- bootstrap_combination(m, new_data, block_size = m%@%"block_size")
   }
   inputs <- supply_regressors(m[["fit"]], new_data, paths = TRUE, ...)
@@ -495,7 +495,7 @@ forecast.model_combination <- function(object, new_data, specials, ...) {
   weights <- object$weights
 
   # Combine the sample paths of models forecast from them (such as with
-  # bootstrap_iid()), as their forecast distributions can't be combined.
+  # simulate_bootstrap_iid()), as their forecast distributions can't be combined.
   times <- map_dbl(models, sim_times)
   if(any(times > 0)) return(forecast_from_paths(object, new_data, max(times), ...))
 

@@ -68,8 +68,8 @@ other data (such as exogenous regressors) can't be refit to calibrate them,
 and aren't supported yet.
 
 \code{conformal_scp()} only changes forecasts. It uses the point forecasts of
-the model it wraps (without any simulation from \code{\link[=simulate_iid]{simulate_iid()}} or
-\code{\link[=bootstrap_iid]{bootstrap_iid()}}), and \code{\link[=generate]{generate()}} simulates from that model as usual.
+the model it wraps (without any simulation from \code{\link[=simulate_analytical_iid]{simulate_analytical_iid()}} or
+\code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}}), and \code{\link[=generate]{generate()}} simulates from that model as usual.
 }
 \examples{
 \dontshow{if (requireNamespace("fable", quietly = TRUE) && requireNamespace("tsibbledata", quietly = TRUE)) withAutoprint(\{ # examplesIf}
@@ -89,5 +89,5 @@ Prediction for Time Series Forecasting.
 \url{https://github.com/xqnwang/conformalForecast}
 }
 \seealso{
-\code{\link[=bootstrap_iid]{bootstrap_iid()}}, \code{\link[=simulate_iid]{simulate_iid()}}, \code{\link[=forecast]{forecast()}}, \code{\link[=refit]{refit()}}
+\code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}}, \code{\link[=simulate_analytical_iid]{simulate_analytical_iid()}}, \code{\link[=forecast]{forecast()}}, \code{\link[=refit]{refit()}}
 }

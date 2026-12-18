@@ -11,13 +11,13 @@
 #' a different shape to the model's theoretical one, which can better
 #' reflect asymmetry or heavy tails in the data.
 #'
-#' `bootstrap_iid()` resamples residuals independently (with replacement) for
-#' each simulated time point. `bootstrap_block()` instead resamples
+#' `simulate_bootstrap_iid()` resamples residuals independently (with replacement) for
+#' each simulated time point. `simulate_bootstrap_block()` instead resamples
 #' contiguous blocks of residuals, preserving any residual autocorrelation
 #' the model hasn't captured.
 #'
 #' Applied to a `mdl_lst` (a model column spanning multiple series/keys),
-#' `bootstrap_iid()`/`bootstrap_block()` sample **jointly** across the series:
+#' `simulate_bootstrap_iid()`/`simulate_bootstrap_block()` sample **jointly** across the series:
 #' the same historical time point is drawn for every series at a given
 #' (replicate, forecast-step) position, so the historical cross-sectional
 #' relationship between series' residuals carries over into the simulated
@@ -34,15 +34,15 @@
 #' relationship between the models' (and series') errors.
 #'
 #' @param model A fitted model, typically a model column from a mable
-#' modified with [dplyr::mutate()] (e.g. `mutate(ets = bootstrap_iid(ets))`).
+#' modified with [dplyr::mutate()] (e.g. `mutate(ets = simulate_bootstrap_iid(ets))`).
 #' Alternatively, an unfitted model specification can be wrapped directly
-#' inside [model()] (e.g. `model(ets = bootstrap_iid(ETS(Trips)))`), in which
+#' inside [model()] (e.g. `model(ets = simulate_bootstrap_iid(ETS(Trips)))`), in which
 #' case each series is fitted and bootstrapped independently - unlike wrapping
 #' an already-fitted `mdl_lst` column (which samples **jointly** across
 #' series, see Description).
 #' @param times The number of bootstrapped sample paths to simulate.
 #'
-#' @seealso [simulate_iid()], [forecast()], [generate()]
+#' @seealso [simulate_analytical_iid()], [forecast()], [generate()]
 #'
 #' @examplesIf requireNamespace("fable", quietly = TRUE) && requireNamespace("tsibbledata", quietly = TRUE)
 #' library(fable)
@@ -50,88 +50,88 @@
 #' library(dplyr)
 #' aus_production %>%
 #'   model(ets = ETS(Beer)) %>%
-#'   mutate(ets = bootstrap_iid(ets, times = 1000)) %>%
+#'   mutate(ets = simulate_bootstrap_iid(ets, times = 1000)) %>%
 #'   forecast()
 #'
 #' # Applied to the model specification before fitting, each series is
 #' # bootstrapped independently (no joint cross-sectional sampling):
 #' aus_production %>%
-#'   model(ets = bootstrap_iid(ETS(Beer), times = 1000)) %>%
+#'   model(ets = simulate_bootstrap_iid(ETS(Beer), times = 1000)) %>%
 #'   forecast()
 #'
 #' @export
-bootstrap_iid <- function(model, times = 5000) {
+simulate_bootstrap_iid <- function(model, times = 5000) {
   check_count(times)
-  UseMethod("bootstrap_iid")
+  UseMethod("simulate_bootstrap_iid")
 }
 
 #' @export
-bootstrap_iid.default <- function(model, times = 5000) {
-  abort_invalid_modifier(model, "bootstrap_iid")
+simulate_bootstrap_iid.default <- function(model, times = 5000) {
+  abort_invalid_modifier(model, "simulate_bootstrap_iid")
 }
 
 #' @export
-bootstrap_iid.mdl_ts <- function(model, times = 5000) {
-  mdl_wrap(model, c("mdl_bootstrap_iid", "mdl_ts_sim"), times = times)
+simulate_bootstrap_iid.mdl_ts <- function(model, times = 5000) {
+  mdl_wrap(model, c("mdl_simulate_bootstrap_iid", "mdl_ts_sim"), times = times)
 }
 
 #' @export
-bootstrap_iid.mdl_lst <- function(model, times = 5000) {
-  mdl_wrap_col(map_models(model, bootstrap_iid, times = times), "mdl_lst_bootstrap_iid")
+simulate_bootstrap_iid.mdl_lst <- function(model, times = 5000) {
+  mdl_wrap_col(map_models(model, simulate_bootstrap_iid, times = times), "mdl_lst_simulate_bootstrap_iid")
 }
 
 #' @export
-bootstrap_iid.mdl_df <- function(model, times = 5000) {
-  check_mdl_df(model, "bootstrap_iid")
-  mdl_wrap_col(map_models(model, bootstrap_iid, times = times), "mdl_df_bootstrap_iid")
+simulate_bootstrap_iid.mdl_df <- function(model, times = 5000) {
+  check_mdl_df(model, "simulate_bootstrap_iid")
+  mdl_wrap_col(map_models(model, simulate_bootstrap_iid, times = times), "mdl_df_simulate_bootstrap_iid")
 }
 
 #' @export
-bootstrap_iid.mdl_spec <- function(model, times = 5000) {
-  mdl_wrap(model, "mdl_spec_bootstrap_iid", times = times)
+simulate_bootstrap_iid.mdl_spec <- function(model, times = 5000) {
+  mdl_wrap(model, "mdl_spec_simulate_bootstrap_iid", times = times)
 }
 
 # Wrap the mdl_ts produced by estimate() when the spec was itself wrapped
-# (model(ets = bootstrap_iid(ETS(y)))). Dispatches on `model` (see new_model()).
+# (model(ets = simulate_bootstrap_iid(ETS(y)))). Dispatches on `model` (see new_model()).
 #' @export
-new_model.mdl_spec_bootstrap_iid <- function(fit = NULL, model, data, response,
+new_model.mdl_spec_simulate_bootstrap_iid <- function(fit = NULL, model, data, response,
                                              transformation, recent_data = NULL){
-  bootstrap_iid(NextMethod(), times = model %@% "times")
+  simulate_bootstrap_iid(NextMethod(), times = model %@% "times")
 }
 
 #' @param block_size The number of contiguous residuals resampled together in
 #' each bootstrap draw. Defaults to the data's seasonal period (via
 #' `stats::frequency()`), which preserves within-season residual
 #' autocorrelation; use `block_size = 1` for the same behaviour as
-#' [bootstrap_iid()].
-#' @rdname bootstrap_iid
+#' [simulate_bootstrap_iid()].
+#' @rdname simulate_bootstrap_iid
 #' @export
-bootstrap_block <- function(model, times = 5000, block_size = NULL) {
+simulate_bootstrap_block <- function(model, times = 5000, block_size = NULL) {
   check_count(times)
   check_count(block_size, allow_null = TRUE)
-  UseMethod("bootstrap_block")
+  UseMethod("simulate_bootstrap_block")
 }
 
 #' @export
-bootstrap_block.default <- function(model, times = 5000, block_size = NULL) {
-  abort_invalid_modifier(model, "bootstrap_block")
+simulate_bootstrap_block.default <- function(model, times = 5000, block_size = NULL) {
+  abort_invalid_modifier(model, "simulate_bootstrap_block")
 }
 
 #' @export
-bootstrap_block.mdl_ts <- function(model, times = 5000, block_size = NULL) {
+simulate_bootstrap_block.mdl_ts <- function(model, times = 5000, block_size = NULL) {
   block_size <- block_size %||% default_block_size(list(model))
   mdl_wrap(
-    model, c("mdl_bootstrap_block", "mdl_ts_sim"),
+    model, c("mdl_simulate_bootstrap_block", "mdl_ts_sim"),
     times = times, block_size = block_size
   )
 }
 
 #' @export
-bootstrap_block.mdl_df <- function(model, times = 5000, block_size = NULL) {
-  check_mdl_df(model, "bootstrap_block")
+simulate_bootstrap_block.mdl_df <- function(model, times = 5000, block_size = NULL) {
+  check_mdl_df(model, "simulate_bootstrap_block")
   block_size <- block_size %||% default_block_size(model)
-  model <- map_models(model, bootstrap_block, times = times, block_size = block_size)
-  mdl_wrap_col(model, "mdl_df_bootstrap_block", block_size = block_size)
+  model <- map_models(model, simulate_bootstrap_block, times = times, block_size = block_size)
+  mdl_wrap_col(model, "mdl_df_simulate_bootstrap_block", block_size = block_size)
 }
 
 # The largest seasonal period of the models' data
@@ -141,21 +141,21 @@ default_block_size <- function(x) {
 }
 
 #' @export
-bootstrap_block.mdl_spec <- function(model, times = 5000, block_size = NULL) {
-  mdl_wrap(model, "mdl_spec_bootstrap_block", times = times, block_size = block_size)
+simulate_bootstrap_block.mdl_spec <- function(model, times = 5000, block_size = NULL) {
+  mdl_wrap(model, "mdl_spec_simulate_bootstrap_block", times = times, block_size = block_size)
 }
 
 #' @export
-new_model.mdl_spec_bootstrap_block <- function(fit = NULL, model, data, response,
+new_model.mdl_spec_simulate_bootstrap_block <- function(fit = NULL, model, data, response,
                                                transformation, recent_data = NULL){
-  bootstrap_block(NextMethod(), times = model %@% "times", block_size = model %@% "block_size")
+  simulate_bootstrap_block(NextMethod(), times = model %@% "times", block_size = model %@% "block_size")
 }
 
 #' @export
-bootstrap_block.mdl_lst <- function(model, times = 5000, block_size = NULL) {
+simulate_bootstrap_block.mdl_lst <- function(model, times = 5000, block_size = NULL) {
   block_size <- block_size %||% default_block_size(model)
-  model <- map_models(model, bootstrap_block, times = times, block_size = block_size)
-  mdl_wrap_col(model, "mdl_lst_bootstrap_block", block_size = block_size)
+  model <- map_models(model, simulate_bootstrap_block, times = times, block_size = block_size)
+  mdl_wrap_col(model, "mdl_lst_simulate_bootstrap_block", block_size = block_size)
 }
 
 # --- Joint bootstrap sampling ----------------------------------------------
@@ -165,25 +165,25 @@ bootstrap_block.mdl_lst <- function(model, times = 5000, block_size = NULL) {
 # dispatches as usual (through any reconciliation).
 
 #' @export
-forecast.mdl_lst_bootstrap_iid <- function(object, new_data = NULL, h = NULL, ...) {
+forecast.mdl_lst_simulate_bootstrap_iid <- function(object, new_data = NULL, h = NULL, ...) {
   object <- bootstrap_joint(object, new_data, h)
   NextMethod()
 }
 
 #' @export
-forecast.mdl_lst_bootstrap_block <- function(object, new_data = NULL, h = NULL, ...) {
+forecast.mdl_lst_simulate_bootstrap_block <- function(object, new_data = NULL, h = NULL, ...) {
   object <- bootstrap_joint(object, new_data, h, block_size = object%@%"block_size")
   NextMethod()
 }
 
 #' @export
-forecast.mdl_df_bootstrap_iid <- forecast.mdl_lst_bootstrap_iid
+forecast.mdl_df_simulate_bootstrap_iid <- forecast.mdl_lst_simulate_bootstrap_iid
 
 #' @export
-forecast.mdl_df_bootstrap_block <- forecast.mdl_lst_bootstrap_block
+forecast.mdl_df_simulate_bootstrap_block <- forecast.mdl_lst_simulate_bootstrap_block
 
 #' @export
-generate.mdl_lst_bootstrap_iid <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...) {
+generate.mdl_lst_simulate_bootstrap_iid <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...) {
   if (!is.null(seed)) {
     RNGstate <- use_seed(seed)
     on.exit(assign(".Random.seed", RNGstate, envir = .GlobalEnv))
@@ -193,7 +193,7 @@ generate.mdl_lst_bootstrap_iid <- function(x, new_data = NULL, h = NULL, times =
 }
 
 #' @export
-generate.mdl_lst_bootstrap_block <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...) {
+generate.mdl_lst_simulate_bootstrap_block <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...) {
   if (!is.null(seed)) {
     RNGstate <- use_seed(seed)
     on.exit(assign(".Random.seed", RNGstate, envir = .GlobalEnv))
@@ -203,10 +203,10 @@ generate.mdl_lst_bootstrap_block <- function(x, new_data = NULL, h = NULL, times
 }
 
 #' @export
-generate.mdl_df_bootstrap_iid <- generate.mdl_lst_bootstrap_iid
+generate.mdl_df_simulate_bootstrap_iid <- generate.mdl_lst_simulate_bootstrap_iid
 
 #' @export
-generate.mdl_df_bootstrap_block <- generate.mdl_lst_bootstrap_block
+generate.mdl_df_simulate_bootstrap_block <- generate.mdl_lst_simulate_bootstrap_block
 
 # Draw the time points to bootstrap from jointly for the models of a column or
 # model data frame, and attach them to each model. `new_data` has the data for

@@ -84,7 +84,7 @@ test_that("regressors are forecast from their models", {
   expect_equal(distributional::variance(fc$x[fc$key == "a"]), distributional::variance(fc_x))
 
   # Sample path forecasts include the uncertainty of the regressors
-  sim <- mutate(fit, sys = simulate_iid(sys, times = 2000))
+  sim <- mutate(fit, sys = simulate_analytical_iid(sys, times = 2000))
   set.seed(1)
   expect_no_warning(fc_sim <- forecast(sim, h = 3))
   expect_s3_class(fc_sim$value, "distribution")
@@ -102,14 +102,14 @@ test_that("regressors are forecast from their models", {
   expect_gt(stats::cor(paths(fc_sim$value), paths(fc_sim$x)), 0.9)
 
   # As do specifications modified to forecast from sample paths
-  fit_spec <- model(data, sys = simulate_iid(cbind(fable::TSLM(value ~ x), fable::RW(x)), times = 100))
+  fit_spec <- model(data, sys = simulate_analytical_iid(cbind(fable::TSLM(value ~ x), fable::RW(x)), times = 100))
   expect_s3_class(composite_row(fit_spec$sys, 1L), "mdl_ts_sim")
   expect_length(distributional::parameters(forecast(fit_spec, h = 2)$value[[1]])$x[[1]], 100)
 
   # Time-varying transformation parameters can be forecast by their models
   fit_param <- model(reg_data_tr, sys = cbind(fable::TSLM(resp(value) / x ~ trend()), fable::RW(x)))
   expect_equal(mdl_df_depends(fit_param$sys), mdl_df_depends(fit$sys))
-  fc_param <- forecast(mutate(fit_param, sys = simulate_iid(sys, times = 100)), h = 3)
+  fc_param <- forecast(mutate(fit_param, sys = simulate_analytical_iid(sys, times = 100)), h = 3)
   expect_false(anyNA(fc_param$.mean))
 
   # generate() always simulates the regressors, giving their sample paths
@@ -191,7 +191,7 @@ test_that("regressors of regressors are forecast in order", {
   expect_equal(fc$.mean, mean(forecast(fit$sys$value[[1]], new_data = future)))
 
   # Regressors are simulated from the simulated paths of their regressors
-  sim <- mutate(fit, sys = simulate_iid(sys, times = 50))
+  sim <- mutate(fit, sys = simulate_analytical_iid(sys, times = 50))
   expect_no_warning(gen <- generate(sim, h = 3, times = 2))
   expect_equal(NROW(gen), 6)
   expect_s3_class(forecast(sim, h = 3)$value, "distribution")
@@ -287,14 +287,14 @@ test_that("alternative models can share the models of their regressors", {
   expect_gt(var_ens / var_lm, 0.8)
 
   # Joint bootstrapping draws the same time points for every model
-  boot <- mutate(fit, sys = bootstrap_iid(sys, times = 20))
-  expect_s3_class(boot$sys, "mdl_df_bootstrap_iid")
+  boot <- mutate(fit, sys = simulate_bootstrap_iid(sys, times = 20))
+  expect_s3_class(boot$sys, "mdl_df_simulate_bootstrap_iid")
   expect_warning(fc_boot <- forecast(boot, h = 3), "residuals for different time points")
   expect_equal(unique(fc_boot$.model), c("sys$lm", "sys$arima"))
 
   # So the outputs are simulated from the same paths of their regressors
   fit <- model(reg_data_tr, sys = cbind(a = fable::TSLM(value ~ x), b = fable::TSLM(value ~ x), fable::RW(x)))
-  boot <- mutate(fit, sys = bootstrap_iid(sys, times = 5))
+  boot <- mutate(fit, sys = simulate_bootstrap_iid(sys, times = 5))
   gen <- suppressWarnings(generate(boot, h = 3, times = 4))
   expect_equal(gen$.sim[gen$.model == "sys$a"], gen$.sim[gen$.model == "sys$b"])
 
@@ -332,7 +332,7 @@ test_that("models with forecast regressors are part of other composites", {
   )
 
   # Combinations count the sample paths of their models' outputs
-  sim <- mutate(fit, cmbn = (simulate_iid(sys, times = 30) + ets) / 2)
+  sim <- mutate(fit, cmbn = (simulate_analytical_iid(sys, times = 30) + ets) / 2)
   fc_sim <- forecast(select(sim, cmbn), h = 2)
   expect_length(distributional::parameters(fc_sim$value[[1]])$x[[1]], 30)
 })
@@ -397,16 +397,16 @@ test_that("regressors in new_data can be distributions", {
 
   # Sample paths are simulated from draws of the distributions
   set.seed(1)
-  fc_sim <- expect_no_warning(forecast(mutate(fit, lm = simulate_iid(lm, times = 2000)), new_data = future))
+  fc_sim <- expect_no_warning(forecast(mutate(fit, lm = simulate_analytical_iid(lm, times = 2000)), new_data = future))
   expect_equal(fc_sim$.mean, manual$.mean, tolerance = 0.05)
   expect_true(all(distributional::variance(fc_sim$value) > distributional::variance(manual$value)))
   expect_equal(fc_sim$x, future$x)
 
   # The samples of sample distributions are drawn in order, which keeps the
   # sample paths of earlier forecasts
-  fc_x <- forecast(model(reg_data_tr, x = simulate_iid(fable::RW(x), times = 500)), h = 3)
+  fc_x <- forecast(model(reg_data_tr, x = simulate_analytical_iid(fable::RW(x), times = 500)), h = 3)
   future$x <- fc_x$x
-  fc_paths <- forecast(mutate(fit, lm = simulate_iid(lm, times = 500)), new_data = future)
+  fc_paths <- forecast(mutate(fit, lm = simulate_analytical_iid(lm, times = 500)), new_data = future)
   paths <- function(x) distributional::parameters(x)$x[[3]]
   expect_gt(stats::cor(paths(fc_paths$value), paths(fc_x$x)), 0.9)
 
@@ -435,8 +435,8 @@ test_that("fables of regressor forecasts can be given as new_data", {
   expect_named(fc, c(".model", "index", "value", ".mean", "x"))
 
   # Sample paths in the fable are kept
-  sim <- mutate(fit, lm = simulate_iid(lm, times = 200))
-  fc_paths <- forecast(mutate(fit_x, x = simulate_iid(x, times = 200)), h = 3)
+  sim <- mutate(fit, lm = simulate_analytical_iid(lm, times = 200))
+  fc_paths <- forecast(mutate(fit_x, x = simulate_analytical_iid(x, times = 200)), h = 3)
   fc_sim <- forecast(sim, new_data = dplyr::filter(fc_paths, .model == "x"))
   expect_equal(distributional::parameters(fc_sim$x)$x, distributional::parameters(fc_paths$x[1:3])$x)
 

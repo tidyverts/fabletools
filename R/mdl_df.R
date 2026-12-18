@@ -78,9 +78,9 @@ model_col_response <- function(x){
 #' * [report()] and [equation()], for a mable with a single model.
 #' * [tidyr::pivot_longer()] and [tidyr::gather()], which replace the model
 #'   data frames being pivoted with their models (named `<name>$<model>`).
-#' * [simulate_iid()] and [conformal_scp()], which are applied to each of its
+#' * [simulate_analytical_iid()] and [conformal_scp()], which are applied to each of its
 #'   models.
-#' * [bootstrap_iid()] and [bootstrap_block()], which sample jointly across
+#' * [simulate_bootstrap_iid()] and [simulate_bootstrap_block()], which sample jointly across
 #'   all of its models: the same historical time point (or block) is
 #'   drawn for each model and series at a given step of each path, so their
 #'   forecasts share the same resampled residuals. This includes the models of
@@ -146,7 +146,7 @@ model_col_response <- function(x){
 #' regressors. Otherwise:
 #'
 #' * Outputs forecast from sample paths (such as those modified by
-#'   [bootstrap_iid()] or [simulate_iid()], or within a model data frame
+#'   [simulate_bootstrap_iid()] or [simulate_analytical_iid()], or within a model data frame
 #'   modified by them) simulate each sample path from simulated sample paths of
 #'   their regressors, so their forecasts include the regressors' uncertainty.
 #'   [generate()] always simulates the regressors.
@@ -163,7 +163,7 @@ model_col_response <- function(x){
 #' paths) of it. Regressors given in `new_data` can also be distributions, such
 #' as the forecasts of regressors from an earlier fable (see [forecast()]).
 #'
-#' Bootstrapping the model data frame jointly with [bootstrap_iid()] keeps the
+#' Bootstrapping the model data frame jointly with [simulate_bootstrap_iid()] keeps the
 #' correlation between the residuals of the response and its regressors, and
 #' outputs sharing a model of their regressors are simulated from the same
 #' paths of their regressors. Outputs can be ensembled with
@@ -218,7 +218,7 @@ model_col_response <- function(x){
 #'
 #' # Forecast from sample paths, including the uncertainty of the regressors
 #' fit %>%
-#'   mutate(sys = bootstrap_iid(sys, times = 1000)) %>%
+#'   mutate(sys = simulate_bootstrap_iid(sys, times = 1000)) %>%
 #'   forecast(h = 10)
 #'
 #' @name model_data_frame
@@ -312,22 +312,22 @@ restore_spec <- function(x, from) {
 
 # Model data frames modified jointly (by the bootstrap modifiers) can only be
 # combined with those modified in the same way.
-#' @rawNamespace S3method(vec_ptype2, mdl_df.mdl_df_bootstrap_iid, vec_ptype2_mdl_df_modified)
-#' @rawNamespace S3method(vec_ptype2, mdl_df.mdl_df_bootstrap_block, vec_ptype2_mdl_df_modified)
-#' @rawNamespace S3method(vec_ptype2, mdl_df_bootstrap_iid.mdl_df, vec_ptype2_mdl_df_modified)
-#' @rawNamespace S3method(vec_ptype2, mdl_df_bootstrap_iid.mdl_df_bootstrap_iid, vec_ptype2_mdl_df_modified)
-#' @rawNamespace S3method(vec_ptype2, mdl_df_bootstrap_iid.mdl_df_bootstrap_block, vec_ptype2_mdl_df_modified)
-#' @rawNamespace S3method(vec_ptype2, mdl_df_bootstrap_block.mdl_df, vec_ptype2_mdl_df_modified)
-#' @rawNamespace S3method(vec_ptype2, mdl_df_bootstrap_block.mdl_df_bootstrap_iid, vec_ptype2_mdl_df_modified)
-#' @rawNamespace S3method(vec_ptype2, mdl_df_bootstrap_block.mdl_df_bootstrap_block, vec_ptype2_mdl_df_modified)
-#' @rawNamespace S3method(vec_cast, mdl_df.mdl_df_bootstrap_iid, vec_cast_mdl_df_modified)
-#' @rawNamespace S3method(vec_cast, mdl_df.mdl_df_bootstrap_block, vec_cast_mdl_df_modified)
-#' @rawNamespace S3method(vec_cast, mdl_df_bootstrap_iid.mdl_df, vec_cast_mdl_df_modified)
-#' @rawNamespace S3method(vec_cast, mdl_df_bootstrap_iid.mdl_df_bootstrap_iid, vec_cast_mdl_df_modified)
-#' @rawNamespace S3method(vec_cast, mdl_df_bootstrap_iid.mdl_df_bootstrap_block, vec_cast_mdl_df_modified)
-#' @rawNamespace S3method(vec_cast, mdl_df_bootstrap_block.mdl_df, vec_cast_mdl_df_modified)
-#' @rawNamespace S3method(vec_cast, mdl_df_bootstrap_block.mdl_df_bootstrap_iid, vec_cast_mdl_df_modified)
-#' @rawNamespace S3method(vec_cast, mdl_df_bootstrap_block.mdl_df_bootstrap_block, vec_cast_mdl_df_modified)
+#' @rawNamespace S3method(vec_ptype2, mdl_df.mdl_df_simulate_bootstrap_iid, vec_ptype2_mdl_df_modified)
+#' @rawNamespace S3method(vec_ptype2, mdl_df.mdl_df_simulate_bootstrap_block, vec_ptype2_mdl_df_modified)
+#' @rawNamespace S3method(vec_ptype2, mdl_df_simulate_bootstrap_iid.mdl_df, vec_ptype2_mdl_df_modified)
+#' @rawNamespace S3method(vec_ptype2, mdl_df_simulate_bootstrap_iid.mdl_df_simulate_bootstrap_iid, vec_ptype2_mdl_df_modified)
+#' @rawNamespace S3method(vec_ptype2, mdl_df_simulate_bootstrap_iid.mdl_df_simulate_bootstrap_block, vec_ptype2_mdl_df_modified)
+#' @rawNamespace S3method(vec_ptype2, mdl_df_simulate_bootstrap_block.mdl_df, vec_ptype2_mdl_df_modified)
+#' @rawNamespace S3method(vec_ptype2, mdl_df_simulate_bootstrap_block.mdl_df_simulate_bootstrap_iid, vec_ptype2_mdl_df_modified)
+#' @rawNamespace S3method(vec_ptype2, mdl_df_simulate_bootstrap_block.mdl_df_simulate_bootstrap_block, vec_ptype2_mdl_df_modified)
+#' @rawNamespace S3method(vec_cast, mdl_df.mdl_df_simulate_bootstrap_iid, vec_cast_mdl_df_modified)
+#' @rawNamespace S3method(vec_cast, mdl_df.mdl_df_simulate_bootstrap_block, vec_cast_mdl_df_modified)
+#' @rawNamespace S3method(vec_cast, mdl_df_simulate_bootstrap_iid.mdl_df, vec_cast_mdl_df_modified)
+#' @rawNamespace S3method(vec_cast, mdl_df_simulate_bootstrap_iid.mdl_df_simulate_bootstrap_iid, vec_cast_mdl_df_modified)
+#' @rawNamespace S3method(vec_cast, mdl_df_simulate_bootstrap_iid.mdl_df_simulate_bootstrap_block, vec_cast_mdl_df_modified)
+#' @rawNamespace S3method(vec_cast, mdl_df_simulate_bootstrap_block.mdl_df, vec_cast_mdl_df_modified)
+#' @rawNamespace S3method(vec_cast, mdl_df_simulate_bootstrap_block.mdl_df_simulate_bootstrap_iid, vec_cast_mdl_df_modified)
+#' @rawNamespace S3method(vec_cast, mdl_df_simulate_bootstrap_block.mdl_df_simulate_bootstrap_block, vec_cast_mdl_df_modified)
 NULL
 
 vec_ptype2_mdl_df_modified <- function(x, y, ...){

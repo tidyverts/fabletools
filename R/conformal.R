@@ -44,8 +44,8 @@
 #' and aren't supported yet.
 #'
 #' `conformal_scp()` only changes forecasts. It uses the point forecasts of
-#' the model it wraps (without any simulation from [simulate_iid()] or
-#' [bootstrap_iid()]), and [generate()] simulates from that model as usual.
+#' the model it wraps (without any simulation from [simulate_analytical_iid()] or
+#' [simulate_bootstrap_iid()]), and [generate()] simulates from that model as usual.
 #'
 #' @param model A fitted model (e.g. `mutate(ets = conformal_scp(ets))`), or a
 #' model specification (e.g. `model(ets = conformal_scp(ETS(y)))`).
@@ -59,7 +59,7 @@
 #' while a larger `initial` leaves fewer errors to calibrate with. It must be
 #' less than the number of observations of each series.
 #'
-#' @seealso [bootstrap_iid()], [simulate_iid()], [forecast()], [refit()]
+#' @seealso [simulate_bootstrap_iid()], [simulate_analytical_iid()], [forecast()], [refit()]
 #'
 #' @references
 #' Wang, X., & Hyndman, R.J. (2024). \pkg{conformalForecast}: Conformal

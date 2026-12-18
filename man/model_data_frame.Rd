@@ -65,9 +65,9 @@ be used with:
 \item \code{\link[=report]{report()}} and \code{\link[=equation]{equation()}}, for a mable with a single model.
 \item \code{\link[tidyr:pivot_longer]{tidyr::pivot_longer()}} and \code{\link[tidyr:gather]{tidyr::gather()}}, which replace the model
 data frames being pivoted with their models (named \verb{<name>$<model>}).
-\item \code{\link[=simulate_iid]{simulate_iid()}} and \code{\link[=conformal_scp]{conformal_scp()}}, which are applied to each of its
+\item \code{\link[=simulate_analytical_iid]{simulate_analytical_iid()}} and \code{\link[=conformal_scp]{conformal_scp()}}, which are applied to each of its
 models.
-\item \code{\link[=bootstrap_iid]{bootstrap_iid()}} and \code{\link[=bootstrap_block]{bootstrap_block()}}, which sample jointly across
+\item \code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}} and \code{\link[=simulate_bootstrap_block]{simulate_bootstrap_block()}}, which sample jointly across
 all of its models: the same historical time point (or block) is
 drawn for each model and series at a given step of each path, so their
 forecasts share the same resampled residuals. This includes the models of
@@ -137,7 +137,7 @@ their models, which allows forecasts conditional on scenarios of the
 regressors. Otherwise:
 \itemize{
 \item Outputs forecast from sample paths (such as those modified by
-\code{\link[=bootstrap_iid]{bootstrap_iid()}} or \code{\link[=simulate_iid]{simulate_iid()}}, or within a model data frame
+\code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}} or \code{\link[=simulate_analytical_iid]{simulate_analytical_iid()}}, or within a model data frame
 modified by them) simulate each sample path from simulated sample paths of
 their regressors, so their forecasts include the regressors' uncertainty.
 \code{\link[=generate]{generate()}} always simulates the regressors.
@@ -155,7 +155,7 @@ outputs includes a regressor only if its outputs use the same forecasts (or
 paths) of it. Regressors given in \code{new_data} can also be distributions, such
 as the forecasts of regressors from an earlier fable (see \code{\link[=forecast]{forecast()}}).
 
-Bootstrapping the model data frame jointly with \code{\link[=bootstrap_iid]{bootstrap_iid()}} keeps the
+Bootstrapping the model data frame jointly with \code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}} keeps the
 correlation between the residuals of the response and its regressors, and
 outputs sharing a model of their regressors are simulated from the same
 paths of their regressors. Outputs can be ensembled with
@@ -203,7 +203,7 @@ fit
 
 # Forecast from sample paths, including the uncertainty of the regressors
 fit \%>\%
-  mutate(sys = bootstrap_iid(sys, times = 1000)) \%>\%
+  mutate(sys = simulate_bootstrap_iid(sys, times = 1000)) \%>\%
   forecast(h = 10)
 \dontshow{\}) # examplesIf}
 }

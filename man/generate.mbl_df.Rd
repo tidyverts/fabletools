@@ -37,9 +37,9 @@ period after the end of the data.}
 
 \item{...}{Additional arguments for individual simulation methods.}
 
-\item{bootstrap}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Please use \code{\link[=bootstrap_iid]{bootstrap_iid()}} or \code{\link[=bootstrap_block]{bootstrap_block()}} to wrap the model instead.}
+\item{bootstrap}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Please use \code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}} or \code{\link[=simulate_bootstrap_block]{simulate_bootstrap_block()}} to wrap the model instead.}
 
-\item{bootstrap_block_size}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Please use \code{\link[=bootstrap_block]{bootstrap_block()}}'s \code{block_size} argument instead.}
+\item{bootstrap_block_size}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Please use \code{\link[=simulate_bootstrap_block]{simulate_bootstrap_block()}}'s \code{block_size} argument instead.}
 }
 \description{
 Use a model's fitted distribution to simulate additional data with similar
@@ -49,7 +49,7 @@ behaviour to the response. This is a tidy implementation of
 \details{
 Innovations are sampled by the model's assumed error distribution, or
 resampled from the model's residuals for models modified with
-\code{\link[=bootstrap_iid]{bootstrap_iid()}} or \code{\link[=bootstrap_block]{bootstrap_block()}}. If \code{new_data} contains the
+\code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}} or \code{\link[=simulate_bootstrap_block]{simulate_bootstrap_block()}}. If \code{new_data} contains the
 \code{.innov} column, those values will be treated as innovations for the
 simulated paths.
 }

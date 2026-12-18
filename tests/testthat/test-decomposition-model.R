@@ -64,7 +64,7 @@ test_that("decomposition modelling with a single component model", {
     expect_equal(boot, boot_direct)
   }
   bootstrap_iid_model <- function(x) {
-    x[["m"]] <- bootstrap_iid(x[["m"]])
+    x[["m"]] <- simulate_bootstrap_iid(x[["m"]])
     x
   }
   
@@ -233,7 +233,7 @@ test_that("combining decomposition models", {
     (sim[1:3] + sim[4:6])/2
   )
   boot <- generate(
-    dplyr::mutate(cmbn, zero = bootstrap_iid(d - d)), h = 3, times = 2
+    dplyr::mutate(cmbn, zero = simulate_bootstrap_iid(d - d)), h = 3, times = 2
   )
   expect_equal(boot$.sim[boot$.model == "zero"], rep(0, 6))
   
@@ -264,7 +264,7 @@ test_that("combining decomposition models", {
     us_deaths,
     d = decomposition_model(
       feasts::STL(value),
-      bootstrap_iid(fable::NAIVE(season_adjust), times = 20)
+      simulate_bootstrap_iid(fable::NAIVE(season_adjust), times = 20)
     ),
     e = fable::SNAIVE(value)
   )
