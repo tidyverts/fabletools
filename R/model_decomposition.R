@@ -207,7 +207,7 @@ generate.decomposition_model_single <- function(x, new_data, specials, ...) {
 
 #' @export
 fitted.decomposition_model_single <- function(object, ...) {
-  fitted_values(attr(object, "component_model"), ...)
+  fitted_distribution(attr(object, "component_model"), ...)
 }
 
 #' @export

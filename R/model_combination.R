@@ -423,6 +423,15 @@ fitted_values <- function(object, ...) {
   if(is_tsibble(f)) f[[".fitted"]] else f
 }
 
+# The fitted values of a model (`mdl_ts`), as its method for fitted() would
+# give them for a model on the scale of its response: its back-transformed
+# fitted distribution, or its point values if it doesn't give distributions.
+fitted_distribution <- function(object, ...) {
+  fits <- fitted_parts(object, ...)
+  if(!fits$point_only) return(fits$dist)
+  if(length(fits$mean) == 1) fits$mean[[1]] else do.call(cbind, fits$mean)
+}
+
 residual_values <- function(object, type = "innovation", ...) {
   r <- residuals(object, type = type, ...)
   if(is_tsibble(r)) r[[".resid"]] else r

@@ -314,7 +314,7 @@ generate.model_conditional <- function(x, new_data, specials, ...) {
 
 #' @export
 fitted.model_conditional <- function(object, ...) {
-  fitted_values(conditional_output_model(object), ...)
+  fitted_distribution(conditional_output_model(object), ...)
 }
 
 #' @export
