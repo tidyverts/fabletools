@@ -373,10 +373,11 @@ mable_apply <- function (.data, .f, ..., names_to = ".model") {
 }
 
 # Variate names of a distribution vector: `variates()` in newer versions of
-# distributional, and `dimnames()` in older versions.
+# distributional, and `dimnames()` in older versions. The new functions are
+# retrieved with getExportedValue() as `::` fails R CMD check with older versions.
 variate_names <- function(x) {
   if(utils::packageVersion("distributional") > "0.9.0") {
-    distributional::variates(x)
+    getExportedValue("distributional", "variates")(x)
   } else {
     dimnames(x)
   }
@@ -384,7 +385,7 @@ variate_names <- function(x) {
 
 `variate_names<-` <- function(x, value) {
   if(utils::packageVersion("distributional") > "0.9.0") {
-    distributional::variates(x) <- value
+    x <- getExportedValue("distributional", "variates<-")(x, value = value)
   } else {
     dimnames(x) <- value
   }

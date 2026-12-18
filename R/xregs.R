@@ -23,10 +23,12 @@ index_time_as_double <- function(x, time, arg) {
   ptype <- vctrs::vec_ptype(idx)
   # Allow fractional times (e.g. knots between years) for integer indices
   if (is.integer(ptype) && !is.object(ptype)) ptype <- double()
-  time <- vctrs::vec_cast(time, ptype, x_arg = arg)
-  if (inherits(idx, "mixtime::mixtime") && length(time) > 0) {
+  value <- vctrs::vec_cast(time, ptype, x_arg = arg)
+  if (inherits(idx, "mixtime::mixtime") && length(value) > 0) {
     # mixtime values of the same class can have a different chronon (e.g. a
-    # date cast to a year-month), which changes the scale of `as.double()`
+    # date and a year-month), and casting can silently round to the index's
+    # chronon, so check the chronon of the time as it was given
+    if (!inherits(time, "mixtime::mixtime")) time <- value
     idx_chronon <- mixtime::chronon_glb(idx)
     time_chronon <- mixtime::chronon_glb(time)
     if (!identical(class(time_chronon), class(idx_chronon)) ||
@@ -37,7 +39,7 @@ index_time_as_double <- function(x, time, arg) {
       ))
     }
   }
-  as.double(time)
+  as.double(value)
 }
 
 format_granule <- function(x) {
