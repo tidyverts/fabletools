@@ -18,3 +18,4 @@ Makefile
 ^CRAN-SUBMISSION$
 ^_dev$
 ^\.claude$
+^hex$

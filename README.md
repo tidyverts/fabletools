@@ -1,7 +1,7 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
-# fabletools
+# fabletools <a href="https://fabletools.tidyverts.org"><img src="man/figures/logo.svg" align="right" height="139" alt="fabletools website" /></a>
 
 <!-- badges: start -->
 
