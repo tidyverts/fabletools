@@ -57,16 +57,25 @@
 </li>
 <li class="dropdown">
   <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-    Articles
+    Using fabletools
+
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+<li>
+      <a href="articles/model_formula.html">The model formula</a>
+    </li>
+  </ul>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Extending fabletools
 
     <span class="caret"></span>
   </a>
   <ul class="dropdown-menu" role="menu">
 <li>
       <a href="articles/extension_models.html">Extending fabletools: Models</a>
-    </li>
-    <li>
-      <a href="articles/model_formula.html">The model formula</a>
     </li>
   </ul>
 </li>
@@ -99,7 +108,67 @@
 </h1></div>
 <!-- badges: start -->
 
-<p>The R package <em>fabletools</em> provides tools for building modelling packages, with a focus on time series forecasting. This package allows package developers to extend <em>fable</em> with additional models, without needing to depend on the models supported by <em>fable</em>.</p>
+<p>fabletools is the foundation of the <a href="https://tidyverts.org" class="external-link">tidyverts</a> forecasting framework. It provides the lightweight infrastructure for the forecasting workflow, including the shared interfaces that let models, forecasts and evaluation tools from any package work together. Models and methods are provided by extension packages, such as <a href="https://fable.tidyverts.org" class="external-link">fable</a> and <a href="https://feasts.tidyverts.org" class="external-link">feasts</a>, which build on fabletools without depending on models and methods they don’t need.</p>
+<p>Most of this documentation is written for extension package developers. To forecast with these tools, see <a href="#using-fabletools">Using fabletools</a>.</p>
+<div class="section level2">
+<h2 id="why-build-on-fabletools">Why build on fabletools?<a class="anchor" aria-label="anchor" href="#why-build-on-fabletools"></a>
+</h2>
+<p>Writing a forecasting method usually means writing far more than the method. The user still needs a way to specify the model, apply it to many series, transform the data and back-transform the forecasts, represent forecast uncertainty, and evaluate accuracy. fabletools handles this workflow once, for every model. An extension package implements only what is specific to its method, mainly how to estimate the model and how to forecast from it.</p>
+<p>A model built on fabletools gets these features without any extra work:</p>
+<ul>
+<li>
+<strong>A consistent formula interface.</strong> Models are specified with a formula, like <code><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm()</a></code>, so users only need to learn your model’s specials (e.g. <code>pdq()</code> in <code><a href="https://fable.tidyverts.org/reference/ARIMA.html" class="external-link">ARIMA()</a></code>, or <code><a href="reference/common_xregs.html">season()</a></code> and <code><a href="reference/common_xregs.html">trend()</a></code>).</li>
+<li>
+<strong>Transformations handled outside the model.</strong> Any transformation on the left side of the formula (<code>log(y)</code>, <code>box_cox(y, 0.3)</code>, <code>log(y + 1)</code>) is applied before your model sees the data. Forecasts are back-transformed into distributions automatically, so your model never needs its own transformation support.</li>
+<li>
+<strong>Forecasting at scale.</strong> Key variables identify each series throughout the workflow, so <code><a href="reference/model.html">model()</a></code> fits every model to every series in a single call. The independent work for each series and model can be run in parallel. A model that fails on one series becomes a <code>NULL model</code> with a warning, and the rest of the batch is kept.</li>
+<li>
+<strong>Probabilistic forecasts.</strong> Forecasts are full probability distributions, described in <a href="#forecast-distributions">Forecast distributions</a> below.</li>
+<li>
+<strong>Accuracy evaluation.</strong> Point, interval, distributional and directional accuracy measures, skill scores, and cross-validation all work with any model. <code>score()</code> scores each individual forecast, and <code><a href="https://generics.r-lib.org/reference/accuracy.html" class="external-link">accuracy()</a></code> summarises these scores across series, models and forecast origins.</li>
+<li>
+<strong>Composite models.</strong> Your model can be used as a component of <code><a href="reference/decomposition_model.html">decomposition_model()</a></code> and of combinations (<code>(ets + my_model) / 2</code>), and these composites are themselves models.</li>
+<li>
+<strong>Model modifiers.</strong> Bootstrapped and simulated sample paths (<code><a href="reference/bootstrap_iid.html">bootstrap_iid()</a></code>, <code><a href="reference/simulate_iid.html">simulate_iid()</a></code>), conformal prediction intervals (<code><a href="reference/conformal_scp.html">conformal_scp()</a></code>), and hierarchical and grouped forecast reconciliation (<code><a href="reference/reconcile_mint.html">reconcile_mint()</a></code>, <code><a href="reference/reconcile_bu.html">reconcile_bu()</a></code>, …) wrap any model.</li>
+<li>
+<strong>Tidy outputs.</strong> Fitted models are stored in a mable (model table), and forecasts in a fable (forecast table). Both are data frames, so they work with dplyr, tidyr and ggplot2 (<a href="https://pkg.mitchelloharawild.com/ggtime/" class="external-link">ggtime</a>), and with <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code>, <code><a href="https://generics.r-lib.org/reference/glance.html" class="external-link">glance()</a></code> and <code><a href="https://generics.r-lib.org/reference/augment.html" class="external-link">augment()</a></code> from broom.</li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="forecast-distributions">Forecast distributions<a class="anchor" aria-label="anchor" href="#forecast-distributions"></a>
+</h2>
+<p>Forecasts in fabletools are probability distributions, not point forecasts with fixed prediction intervals. They are stored as vectors from the <a href="https://pkg.mitchelloharawild.com/distributional/" class="external-link">distributional</a> package, in a column of the fable alongside the time index and keys. A model only needs to return a forecast distribution for each future time point. This can be any distribution that distributional supports, from parametric families (normal, Student’s t, Poisson, negative binomial, …) to mixtures and sample paths.</p>
+<p>Everything else uses the distribution, so it works the same way for every model:</p>
+<ul>
+<li>
+<strong>Back-transformation.</strong> Forecasts of a transformed response are transformed distributions (shown as <code>t(N(...))</code>), so their means, quantiles and intervals are computed on the original scale.</li>
+<li>
+<strong>Summaries.</strong> Point forecasts (<code><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean()</a></code>, <code><a href="https://rdrr.io/r/stats/median.html" class="external-link">median()</a></code>), quantiles, prediction intervals (<code><a href="https://pkg.mitchelloharawild.com/distributional/reference/hilo.html" class="external-link">hilo()</a></code>) and highest density regions (<code>hdr()</code>) are all computed from the distribution, at whatever levels the user needs.</li>
+<li>
+<strong>Evaluation.</strong> Distributional accuracy measures, such as CRPS and quantile scores, evaluate the whole forecast distribution.</li>
+<li>
+<strong>Graphics.</strong> Forecast distributions can be plotted with <a href="https://pkg.mitchelloharawild.com/ggtime/" class="external-link">ggtime</a> and <a href="https://mjskay.github.io/ggdist/" class="external-link">ggdist</a>.</li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="consistency-by-construction">Consistency by construction<a class="anchor" aria-label="anchor" href="#consistency-by-construction"></a>
+</h2>
+<p>Every stage of the workflow passes a standard object to the next: a tsibble of data goes into <code><a href="reference/model.html">model()</a></code>, which returns a mable of models, and <code><a href="https://generics.r-lib.org/reference/forecast.html" class="external-link">forecast()</a></code> returns a fable of forecast distributions. fabletools defines the contracts for these objects. A contract fixes only the shape of each stage’s inputs and outputs, and leaves you free to implement your method however you like. Because every package follows the same contracts, each verb works the same way whichever package provides the method.</p>
+<p>The parts of the workflow that you can extend include:</p>
+<ul>
+<li>
+<strong>Models</strong>: new models for estimating and forecasting time series, used with <code><a href="reference/model.html">model()</a></code> alongside models from any other package.</li>
+<li>
+<strong>Accuracy measures</strong>: any function of the forecast errors or forecast distribution can be passed to <code><a href="https://generics.r-lib.org/reference/accuracy.html" class="external-link">accuracy()</a></code>.</li>
+<li>
+<strong>Features</strong>: functions that compute features of a time series can be registered with <code><a href="reference/register_feature.html">register_feature()</a></code> for use with <code><a href="reference/features.html">features()</a></code>.</li>
+<li>
+<strong>Transformations</strong>: new invertible transformations can be created with <code><a href="reference/new_transformation.html">new_transformation()</a></code>.</li>
+<li>
+<strong>Decompositions</strong>: decomposition methods return a dable (decomposition table), so that their components can be modelled with <code><a href="reference/decomposition_model.html">decomposition_model()</a></code>.</li>
+</ul>
+<p>The <a href="https://fabletools.tidyverts.org/articles/extension_models.html">Extending fabletools: Models</a> vignette walks through building a model package.</p>
+</div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
@@ -110,6 +179,81 @@
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("remotes")</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"tidyverts/fabletools"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="using-fabletools">Using fabletools<a class="anchor" aria-label="anchor" href="#using-fabletools"></a>
+</h2>
+<p>To forecast with these tools, load fable (or another extension package that provides models), which makes the fabletools workflow available. The book <a href="https://otexts.com/fpp3/" class="external-link">Forecasting: Principles and Practice</a> is a complete introduction to the workflow.</p>
+<p>The example below forecasts the number of overnight trips in each Australian state, and in Australia as a whole. Everything except the model functions (<code><a href="https://fable.tidyverts.org/reference/ETS.html" class="external-link">ETS()</a></code>, <code><a href="https://fable.tidyverts.org/reference/ARIMA.html" class="external-link">ARIMA()</a></code> and <code><a href="https://fable.tidyverts.org/reference/RW.html" class="external-link">SNAIVE()</a></code> from fable) is provided by fabletools, and works the same way with models from any extension package.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://fable.tidyverts.org" class="external-link">fable</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tsibble.tidyverts.org" class="external-link">tsibble</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Add the national total to the state-level series</span></span>
+<span><span class="va">tourism_state</span> <span class="op">&lt;-</span> <span class="va">tourism</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="reference/aggregate_key.html">aggregate_key</a></span><span class="op">(</span><span class="va">State</span>, Trips <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">Trips</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Fit three models to all nine series, then combine and reconcile them</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="va">tourism_state</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://tsibble.tidyverts.org/reference/filter_index.html" class="external-link">filter_index</a></span><span class="op">(</span><span class="op">~</span> <span class="st">"2015 Q4"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="reference/model.html">model</a></span><span class="op">(</span></span>
+<span>    ets <span class="op">=</span> <span class="fu"><a href="https://fable.tidyverts.org/reference/ETS.html" class="external-link">ETS</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">Trips</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    arima <span class="op">=</span> <span class="fu"><a href="https://fable.tidyverts.org/reference/ARIMA.html" class="external-link">ARIMA</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">Trips</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    snaive <span class="op">=</span> <span class="fu"><a href="https://fable.tidyverts.org/reference/RW.html" class="external-link">SNAIVE</a></span><span class="op">(</span><span class="va">Trips</span><span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
+<span>    combination <span class="op">=</span> <span class="op">(</span><span class="va">ets</span> <span class="op">+</span> <span class="va">arima</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span>,</span>
+<span>    coherent <span class="op">=</span> <span class="fu"><a href="reference/reconcile_mint.html">reconcile_mint</a></span><span class="op">(</span><span class="va">ets</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="va">fit</span></span>
+<span><span class="co">#&gt; # A mable: 9 x 6</span></span>
+<span><span class="co">#&gt; # Key:     State [9]</span></span>
+<span><span class="co">#&gt;   State                       ets                             arima   snaive</span></span>
+<span><span class="co">#&gt;   &lt;chr*&gt;                  &lt;model&gt;                           &lt;model&gt;  &lt;model&gt;</span></span>
+<span><span class="co">#&gt; 1 ACT                &lt;ETS(A,N,N)&gt;            &lt;ARIMA(0,0,2) w/ mean&gt; &lt;SNAIVE&gt;</span></span>
+<span><span class="co">#&gt; 2 New South Wales    &lt;ETS(A,N,A)&gt;          &lt;ARIMA(1,0,1)(2,1,0)[4]&gt; &lt;SNAIVE&gt;</span></span>
+<span><span class="co">#&gt; 3 Northern Territory &lt;ETS(M,N,M)&gt;          &lt;ARIMA(1,0,0)(2,1,0)[4]&gt; &lt;SNAIVE&gt;</span></span>
+<span><span class="co">#&gt; 4 Queensland         &lt;ETS(A,N,A)&gt; &lt;ARIMA(0,1,1)(0,0,2)[4] w/ drift&gt; &lt;SNAIVE&gt;</span></span>
+<span><span class="co">#&gt; 5 South Australia    &lt;ETS(M,N,M)&gt;          &lt;ARIMA(1,0,1)(0,1,1)[4]&gt; &lt;SNAIVE&gt;</span></span>
+<span><span class="co">#&gt; 6 Tasmania           &lt;ETS(M,N,A)&gt;          &lt;ARIMA(0,0,0)(2,1,0)[4]&gt; &lt;SNAIVE&gt;</span></span>
+<span><span class="co">#&gt; 7 Victoria           &lt;ETS(M,N,M)&gt;          &lt;ARIMA(1,0,1)(0,1,1)[4]&gt; &lt;SNAIVE&gt;</span></span>
+<span><span class="co">#&gt; 8 Western Australia  &lt;ETS(M,N,M)&gt;            &lt;ARIMA(3,0,0) w/ mean&gt; &lt;SNAIVE&gt;</span></span>
+<span><span class="co">#&gt; 9 &lt;aggregated&gt;       &lt;ETS(A,N,A)&gt;          &lt;ARIMA(1,0,1)(2,1,0)[4]&gt; &lt;SNAIVE&gt;</span></span>
+<span><span class="co">#&gt; # ℹ 2 more variables: combination &lt;models&gt;, coherent &lt;model&gt;</span></span>
+<span></span>
+<span><span class="co"># Forecast distributions for the next two years</span></span>
+<span><span class="va">fc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://generics.r-lib.org/reference/forecast.html" class="external-link">forecast</a></span><span class="op">(</span><span class="va">fit</span>, h <span class="op">=</span> <span class="st">"2 years"</span><span class="op">)</span></span>
+<span><span class="va">fc</span></span>
+<span><span class="co">#&gt; # A fable: 360 x 5 [1Q]</span></span>
+<span><span class="co">#&gt; # Key:     State, .model [45]</span></span>
+<span><span class="co">#&gt;    State  .model Quarter            Trips .mean</span></span>
+<span><span class="co">#&gt;    &lt;chr*&gt; &lt;chr&gt;    &lt;qtr&gt;           &lt;dist&gt; &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt;  1 ACT    ets    2016 Q1 t(N(6.3, 0.017))  559.</span></span>
+<span><span class="co">#&gt;  2 ACT    ets    2016 Q2 t(N(6.3, 0.017))  559.</span></span>
+<span><span class="co">#&gt;  3 ACT    ets    2016 Q3 t(N(6.3, 0.017))  559.</span></span>
+<span><span class="co">#&gt;  4 ACT    ets    2016 Q4 t(N(6.3, 0.018))  559.</span></span>
+<span><span class="co">#&gt;  5 ACT    ets    2017 Q1 t(N(6.3, 0.018))  559.</span></span>
+<span><span class="co">#&gt;  6 ACT    ets    2017 Q2 t(N(6.3, 0.018))  560.</span></span>
+<span><span class="co">#&gt;  7 ACT    ets    2017 Q3 t(N(6.3, 0.019))  560.</span></span>
+<span><span class="co">#&gt;  8 ACT    ets    2017 Q4 t(N(6.3, 0.019))  560.</span></span>
+<span><span class="co">#&gt;  9 ACT    arima  2016 Q1 t(N(6.3, 0.016))  565.</span></span>
+<span><span class="co">#&gt; 10 ACT    arima  2016 Q2 t(N(6.2, 0.017))  516.</span></span>
+<span><span class="co">#&gt; # ℹ 350 more rows</span></span>
+<span></span>
+<span><span class="co"># Evaluate point and distributional accuracy against the data held out</span></span>
+<span><span class="va">fc</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://generics.r-lib.org/reference/accuracy.html" class="external-link">accuracy</a></span><span class="op">(</span><span class="va">tourism_state</span>, measures <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>RMSE <span class="op">=</span> <span class="va">RMSE</span>, CRPS <span class="op">=</span> <span class="va">CRPS</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">.model</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise</a></span><span class="op">(</span>RMSE <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">RMSE</span><span class="op">)</span>, CRPS <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">CRPS</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; # A tibble: 5 × 3</span></span>
+<span><span class="co">#&gt;   .model       RMSE  CRPS</span></span>
+<span><span class="co">#&gt;   &lt;chr&gt;       &lt;dbl&gt; &lt;dbl&gt;</span></span>
+<span><span class="co">#&gt; 1 arima        381.  233.</span></span>
+<span><span class="co">#&gt; 2 coherent     475.  397.</span></span>
+<span><span class="co">#&gt; 3 combination  410.  344.</span></span>
+<span><span class="co">#&gt; 4 ets          464.  273.</span></span>
+<span><span class="co">#&gt; 5 snaive       490.  295.</span></span></code></pre></div>
 </div>
 </div>
   </div>
