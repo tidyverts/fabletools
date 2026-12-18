@@ -13,7 +13,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-# fabletools <a href="https://fabletools.tidyverts.org"><img src="man/figures/logo.svg" align="right" height="139" alt="fabletools website" /></a>
+# fabletools <a href="https://fabletools.tidyverts.org"><img src="man/figures/logo.svg" align="right" height="139" style="height: 139px; width: auto;" alt="fabletools website" /></a>
 <!-- badges: start -->
 [![R build status](https://github.com/tidyverts/fabletools/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/tidyverts/fabletools/actions/workflows/R-CMD-check.yaml)
 [![Code test coverage](https://codecov.io/gh/tidyverts/fabletools/branch/master/graph/badge.svg)](https://app.codecov.io/gh/tidyverts/fabletools?branch=master)
