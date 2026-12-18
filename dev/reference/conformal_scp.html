@@ -155,8 +155,8 @@ aren't shown. Fitted models only keep their response, so models that use
 other data (such as exogenous regressors) can't be refit to calibrate them,
 and aren't supported yet.</p>
 <p><code>conformal_scp()</code> only changes forecasts. It uses the point forecasts of
-the model it wraps (without any simulation from <code><a href="simulate_iid.html">simulate_iid()</a></code> or
-<code><a href="bootstrap_iid.html">bootstrap_iid()</a></code>), and <code><a href="https://generics.r-lib.org/reference/generate.html" class="external-link">generate()</a></code> simulates from that model as usual.</p>
+the model it wraps (without any simulation from <code><a href="simulate_analytical_iid.html">simulate_analytical_iid()</a></code> or
+<code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code>), and <code><a href="https://generics.r-lib.org/reference/generate.html" class="external-link">generate()</a></code> simulates from that model as usual.</p>
     </div>
     <div id="references">
     <h2>References</h2>
@@ -166,7 +166,7 @@ Prediction for Time Series Forecasting.
     </div>
     <div id="see-also">
     <h2>See also</h2>
-    <div class="dont-index"><p><code><a href="bootstrap_iid.html">bootstrap_iid()</a></code>, <code><a href="simulate_iid.html">simulate_iid()</a></code>, <code><a href="https://generics.r-lib.org/reference/forecast.html" class="external-link">forecast()</a></code>, <code><a href="https://generics.r-lib.org/reference/refit.html" class="external-link">refit()</a></code></p></div>
+    <div class="dont-index"><p><code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code>, <code><a href="simulate_analytical_iid.html">simulate_analytical_iid()</a></code>, <code><a href="https://generics.r-lib.org/reference/forecast.html" class="external-link">forecast()</a></code>, <code><a href="https://generics.r-lib.org/reference/refit.html" class="external-link">refit()</a></code></p></div>
     </div>
 
     <div id="ref-examples">

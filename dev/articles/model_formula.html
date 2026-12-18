@@ -340,10 +340,10 @@ transformation.</p>
 <p>Each response is back-transformed separately. Multivariate forecast
 distributions can’t yet be back-transformed directly, so forecasts from
 a transformed multivariate model are produced from simulated sample
-paths using <code><a href="../reference/simulate_iid.html">simulate_iid()</a></code>.</p>
+paths using <code><a href="../reference/simulate_analytical_iid.html">simulate_analytical_iid()</a></code>.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>var <span class="op">=</span> <span class="fu"><a href="../reference/simulate_iid.html">simulate_iid</a></span><span class="op">(</span><span class="va">var</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>var <span class="op">=</span> <span class="fu"><a href="../reference/simulate_analytical_iid.html">simulate_analytical_iid</a></span><span class="op">(</span><span class="va">var</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://generics.r-lib.org/reference/forecast.html" class="external-link">forecast</a></span><span class="op">(</span>h <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A fable: 3 x 4 [1M]</span></span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># Key:     .model [1]</span></span></span>

@@ -145,9 +145,9 @@ the model data frame with its models replaced. Model data frames can also
 be used with:</p><ul><li><p><code><a href="report.html">report()</a></code> and <code><a href="https://generics.r-lib.org/reference/equation.html" class="external-link">equation()</a></code>, for a mable with a single model.</p></li>
 <li><p><code><a href="https://tidyr.tidyverse.org/reference/pivot_longer.html" class="external-link">tidyr::pivot_longer()</a></code> and <code><a href="https://tidyr.tidyverse.org/reference/gather.html" class="external-link">tidyr::gather()</a></code>, which replace the model
 data frames being pivoted with their models (named <code>&lt;name&gt;$&lt;model&gt;</code>).</p></li>
-<li><p><code><a href="simulate_iid.html">simulate_iid()</a></code> and <code><a href="conformal_scp.html">conformal_scp()</a></code>, which are applied to each of its
+<li><p><code><a href="simulate_analytical_iid.html">simulate_analytical_iid()</a></code> and <code><a href="conformal_scp.html">conformal_scp()</a></code>, which are applied to each of its
 models.</p></li>
-<li><p><code><a href="bootstrap_iid.html">bootstrap_iid()</a></code> and <code><a href="bootstrap_iid.html">bootstrap_block()</a></code>, which sample jointly across
+<li><p><code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code> and <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_block()</a></code>, which sample jointly across
 all of its models: the same historical time point (or block) is
 drawn for each model and series at a given step of each path, so their
 forecasts share the same resampled residuals. This includes the models of
@@ -212,7 +212,7 @@ model.</p>
 <p>Regressors given in <code>new_data</code> are used as given, rather than forecast by
 their models, which allows forecasts conditional on scenarios of the
 regressors. Otherwise:</p><ul><li><p>Outputs forecast from sample paths (such as those modified by
-<code><a href="bootstrap_iid.html">bootstrap_iid()</a></code> or <code><a href="simulate_iid.html">simulate_iid()</a></code>, or within a model data frame
+<code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code> or <code><a href="simulate_analytical_iid.html">simulate_analytical_iid()</a></code>, or within a model data frame
 modified by them) simulate each sample path from simulated sample paths of
 their regressors, so their forecasts include the regressors' uncertainty.
 <code><a href="https://generics.r-lib.org/reference/generate.html" class="external-link">generate()</a></code> always simulates the regressors.</p></li>
@@ -227,7 +227,7 @@ the sample paths of the response (matched by position). The results of
 outputs includes a regressor only if its outputs use the same forecasts (or
 paths) of it. Regressors given in <code>new_data</code> can also be distributions, such
 as the forecasts of regressors from an earlier fable (see <code><a href="https://generics.r-lib.org/reference/forecast.html" class="external-link">forecast()</a></code>).</p>
-<p>Bootstrapping the model data frame jointly with <code><a href="bootstrap_iid.html">bootstrap_iid()</a></code> keeps the
+<p>Bootstrapping the model data frame jointly with <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code> keeps the
 correlation between the residuals of the response and its regressors, and
 outputs sharing a model of their regressors are simulated from the same
 paths of their regressors. Outputs can be ensembled with
@@ -289,9 +289,9 @@ rather than <code>mutate(fit, mean(ets, arima))</code>).</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   key     .model  .type           ME  RMSE   MAE    MPE  MAPE  MASE RMSSE   ACF1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> fdeaths grp$ets Training -<span style="color: #BB0000;">7.96</span><span style="color: #949494;">e</span>+ 0  65.7  45.3 -<span style="color: #BB0000;">2.25</span>   7.85 0.666 0.612 0.046<span style="text-decoration: underline;">3</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> fdeaths grp$lm  Training  0   <span style="color: #949494;"> </span>     63.0  42.6 -<span style="color: #BB0000;">0.860</span>  7.35 0.627 0.588 0.077<span style="text-decoration: underline;">7</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> fdeaths grp$lm  Training -<span style="color: #BB0000;">3.95</span><span style="color: #949494;">e</span><span style="color: #BB0000;">-15</span>  63.0  42.6 -<span style="color: #BB0000;">0.860</span>  7.35 0.627 0.588 0.077<span style="text-decoration: underline;">7</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span> mdeaths grp$ets Training -<span style="color: #BB0000;">1.34</span><span style="color: #949494;">e</span>+ 1 155.  109.  -<span style="color: #BB0000;">1.32</span>   6.80 0.627 0.590 0.137 </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span> mdeaths grp$lm  Training  3.15<span style="color: #949494;">e</span><span style="color: #BB0000;">-15</span> 152.  105.  -<span style="color: #BB0000;">0.699</span>  6.45 0.603 0.578 0.137 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">4</span> mdeaths grp$lm  Training -<span style="color: #BB0000;">1.42</span><span style="color: #949494;">e</span><span style="color: #BB0000;">-14</span> 152.  105.  -<span style="color: #BB0000;">0.699</span>  6.45 0.603 0.578 0.137 </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Forecast the regressors of a model with models of the regressors</span></span></span>
 <span class="r-in"><span><span class="va">aus_economy</span> <span class="op">&lt;-</span> <span class="fu">tsibbledata</span><span class="fu">::</span><span class="va"><a href="https://tsibbledata.tidyverts.org/reference/global_economy.html" class="external-link">global_economy</a></span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span></span>
@@ -307,22 +307,22 @@ rather than <code>mutate(fit, mean(ets, arima))</code>).</p>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Forecast from sample paths, including the uncertainty of the regressors</span></span></span>
 <span class="r-in"><span><span class="va">fit</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span></span>
-<span class="r-in"><span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>sys <span class="op">=</span> <span class="fu"><a href="bootstrap_iid.html">bootstrap_iid</a></span><span class="op">(</span><span class="va">sys</span>, times <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>sys <span class="op">=</span> <span class="fu"><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid</a></span><span class="op">(</span><span class="va">sys</span>, times <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html" class="external-link">%&gt;%</a></span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://generics.r-lib.org/reference/forecast.html" class="external-link">forecast</a></span><span class="op">(</span>h <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A fable: 10 x 6 [1Y]</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># Key:     Country, .model [1]</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    Country   .model  Year          GDP   .mean   Population</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;fct&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dist&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dist&gt;</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 1</span> Australia sys     <span style="text-decoration: underline;">2</span>018 sample[1000] 2.09<span style="color: #949494;">e</span>12 sample[1000]</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 2</span> Australia sys     <span style="text-decoration: underline;">2</span>019 sample[1000] 2.28<span style="color: #949494;">e</span>12 sample[1000]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 1</span> Australia sys     <span style="text-decoration: underline;">2</span>018 sample[1000] 2.08<span style="color: #949494;">e</span>12 sample[1000]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 2</span> Australia sys     <span style="text-decoration: underline;">2</span>019 sample[1000] 2.27<span style="color: #949494;">e</span>12 sample[1000]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 3</span> Australia sys     <span style="text-decoration: underline;">2</span>020 sample[1000] 2.46<span style="color: #949494;">e</span>12 sample[1000]</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 4</span> Australia sys     <span style="text-decoration: underline;">2</span>021 sample[1000] 2.69<span style="color: #949494;">e</span>12 sample[1000]</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 5</span> Australia sys     <span style="text-decoration: underline;">2</span>022 sample[1000] 2.98<span style="color: #949494;">e</span>12 sample[1000]</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 6</span> Australia sys     <span style="text-decoration: underline;">2</span>023 sample[1000] 3.21<span style="color: #949494;">e</span>12 sample[1000]</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span> Australia sys     <span style="text-decoration: underline;">2</span>024 sample[1000] 3.53<span style="color: #949494;">e</span>12 sample[1000]</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span> Australia sys     <span style="text-decoration: underline;">2</span>025 sample[1000] 3.88<span style="color: #949494;">e</span>12 sample[1000]</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span> Australia sys     <span style="text-decoration: underline;">2</span>026 sample[1000] 4.21<span style="color: #949494;">e</span>12 sample[1000]</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span> Australia sys     <span style="text-decoration: underline;">2</span>027 sample[1000] 4.64<span style="color: #949494;">e</span>12 sample[1000]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 4</span> Australia sys     <span style="text-decoration: underline;">2</span>021 sample[1000] 2.70<span style="color: #949494;">e</span>12 sample[1000]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 5</span> Australia sys     <span style="text-decoration: underline;">2</span>022 sample[1000] 2.97<span style="color: #949494;">e</span>12 sample[1000]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 6</span> Australia sys     <span style="text-decoration: underline;">2</span>023 sample[1000] 3.17<span style="color: #949494;">e</span>12 sample[1000]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span> Australia sys     <span style="text-decoration: underline;">2</span>024 sample[1000] 3.49<span style="color: #949494;">e</span>12 sample[1000]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span> Australia sys     <span style="text-decoration: underline;">2</span>025 sample[1000] 3.84<span style="color: #949494;">e</span>12 sample[1000]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span> Australia sys     <span style="text-decoration: underline;">2</span>026 sample[1000] 4.20<span style="color: #949494;">e</span>12 sample[1000]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span> Australia sys     <span style="text-decoration: underline;">2</span>027 sample[1000] 4.58<span style="color: #949494;">e</span>12 sample[1000]</span>
 </code></pre></div>
     </div>
   </div>

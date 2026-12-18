@@ -405,8 +405,9 @@ the model</td>
 </tr>
 <tr class="odd">
 <td align="left"><code><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted()</a></code></td>
-<td align="left">numeric</td>
-<td align="left">Extract fitted values from the model</td>
+<td align="left">distribution</td>
+<td align="left">Extract the distributions of fitted values from the
+model</td>
 </tr>
 <tr class="even">
 <td align="left"><code><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals()</a></code></td>
@@ -612,29 +613,37 @@ the model</td>
 <span><span class="co">#&gt;  9749.167   8700.333   8990.167   8467.167   8720.667  </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; sigma^2: 222480.9038</span></span></code></pre></div>
+<p>The <code><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted()</a></code> method returns the distribution of each
+fitted value on the model’s (transformed) scale, like
+<code><a href="https://generics.r-lib.org/reference/forecast.html" class="external-link">forecast()</a></code>.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">#' @importFrom fabletools fitted</span></span>
 <span><span class="co">#' @export</span></span>
 <span><span class="va">fitted.model_smean</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span><span class="op">{</span></span>
-<span>  <span class="va">object</span><span class="op">$</span><span class="va">fitted</span></span>
+<span>  <span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">object</span><span class="op">$</span><span class="va">coef</span><span class="op">)</span></span>
+<span>  <span class="va">season_id</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">object</span><span class="op">$</span><span class="va">n</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/Arithmetic.html" class="external-link">%%</a></span> <span class="va">m</span></span>
+<span>  <span class="va">season_sd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/split.html" class="external-link">split</a></span><span class="op">(</span><span class="va">object</span><span class="op">$</span><span class="va">residuals</span>, <span class="va">season_id</span><span class="op">)</span>, FUN <span class="op">=</span> <span class="va">sd</span>,</span>
+<span>                      FUN.VALUE <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1L</span><span class="op">)</span>, USE.NAMES <span class="op">=</span> <span class="cn">FALSE</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>  <span class="fu">distributional</span><span class="fu">::</span><span class="fu"><a href="https://pkg.mitchelloharawild.com/distributional/reference/dist_normal.html" class="external-link">dist_normal</a></span><span class="op">(</span><span class="va">object</span><span class="op">$</span><span class="va">fitted</span>, <span class="va">season_sd</span><span class="op">[</span><span class="va">season_id</span> <span class="op">+</span> <span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tsibble: 218 x 3 [1Q]</span></span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># Key:       .model [1]</span></span></span>
-<span><span class="co">#&gt;    .model      Quarter .fitted</span></span>
-<span><span class="co">#&gt;    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;qtr&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span> SMEAN(Beer) 1956 Q1    417.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 2</span> SMEAN(Beer) 1956 Q2    373.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 3</span> SMEAN(Beer) 1956 Q3    387.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 4</span> SMEAN(Beer) 1956 Q4    485.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 5</span> SMEAN(Beer) 1957 Q1    417.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 6</span> SMEAN(Beer) 1957 Q2    373.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 7</span> SMEAN(Beer) 1957 Q3    387.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 8</span> SMEAN(Beer) 1957 Q4    485.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> SMEAN(Beer) 1958 Q1    417.</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> SMEAN(Beer) 1958 Q2    373.</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 208 more rows</span></span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #949494;"># A fable: 218 x 4 [1Q]</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># Key:     .model [1]</span></span></span>
+<span><span class="co">#&gt;    .model      Quarter</span></span>
+<span><span class="co">#&gt;    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;qtr&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span> SMEAN(Beer) 1956 Q1</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 2</span> SMEAN(Beer) 1956 Q2</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 3</span> SMEAN(Beer) 1956 Q3</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 4</span> SMEAN(Beer) 1956 Q4</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 5</span> SMEAN(Beer) 1957 Q1</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 6</span> SMEAN(Beer) 1957 Q2</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 7</span> SMEAN(Beer) 1957 Q3</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 8</span> SMEAN(Beer) 1957 Q4</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> SMEAN(Beer) 1958 Q1</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> SMEAN(Beer) 1958 Q2</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 208 more rows</span></span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 2 more variables: Beer &lt;dist&gt;, .fitted &lt;dbl&gt;</span></span></span></code></pre></div>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">#' @importFrom fabletools residuals</span></span>
 <span><span class="co">#' @export</span></span>
@@ -664,8 +673,8 @@ the model</td>
 <span><span class="va">components.model_smean</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span><span class="op">{</span></span>
 <span>  <span class="co"># Create a tsibble of the components</span></span>
 <span>  <span class="va">dcmp</span> <span class="op">&lt;-</span> <span class="fu">tibble</span><span class="fu">::</span><span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
-<span>    <span class="op">!</span><span class="op">!</span><span class="va">object</span><span class="op">$</span><span class="va">y_name</span> <span class="op">:=</span> <span class="fu"><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted</a></span><span class="op">(</span><span class="va">object</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals</a></span><span class="op">(</span><span class="va">object</span><span class="op">)</span>,</span>
-<span>    season <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted</a></span><span class="op">(</span><span class="va">object</span><span class="op">)</span>,</span>
+<span>    <span class="op">!</span><span class="op">!</span><span class="va">object</span><span class="op">$</span><span class="va">y_name</span> <span class="op">:=</span> <span class="va">object</span><span class="op">$</span><span class="va">fitted</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals</a></span><span class="op">(</span><span class="va">object</span><span class="op">)</span>,</span>
+<span>    season <span class="op">=</span> <span class="va">object</span><span class="op">$</span><span class="va">fitted</span>,</span>
 <span>    remainder <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals</a></span><span class="op">(</span><span class="va">object</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span>  </span>

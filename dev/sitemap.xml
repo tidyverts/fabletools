@@ -19,7 +19,6 @@
 <url><loc>https://fabletools.tidyverts.org/reference/autoplot.fbl_ts.html</loc></url>
 <url><loc>https://fabletools.tidyverts.org/reference/autoplot.tbl_ts.html</loc></url>
 <url><loc>https://fabletools.tidyverts.org/reference/bias_adjust.html</loc></url>
-<url><loc>https://fabletools.tidyverts.org/reference/bootstrap_iid.html</loc></url>
 <url><loc>https://fabletools.tidyverts.org/reference/box_cox.html</loc></url>
 <url><loc>https://fabletools.tidyverts.org/reference/coherent_cmat.html</loc></url>
 <url><loc>https://fabletools.tidyverts.org/reference/coherent_smat.html</loc></url>
@@ -88,7 +87,8 @@
 <url><loc>https://fabletools.tidyverts.org/reference/response.html</loc></url>
 <url><loc>https://fabletools.tidyverts.org/reference/response_vars.html</loc></url>
 <url><loc>https://fabletools.tidyverts.org/reference/scenarios.html</loc></url>
-<url><loc>https://fabletools.tidyverts.org/reference/simulate_iid.html</loc></url>
+<url><loc>https://fabletools.tidyverts.org/reference/simulate_analytical_iid.html</loc></url>
+<url><loc>https://fabletools.tidyverts.org/reference/simulate_bootstrap_iid.html</loc></url>
 <url><loc>https://fabletools.tidyverts.org/reference/skill_score.html</loc></url>
 <url><loc>https://fabletools.tidyverts.org/reference/special_xreg.html</loc></url>
 <url><loc>https://fabletools.tidyverts.org/reference/stream.html</loc></url>

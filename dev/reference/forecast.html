@@ -120,7 +120,7 @@ about transformations in the fable framework can be found in
 <dd><p>A <code>tsibble</code> containing future information used to forecast.
 The future values of regressors can be distributions (such as the forecasts
 of a regressor from an earlier fable). Models forecast from sample paths
-(such as those modified by <code><a href="simulate_iid.html">simulate_iid()</a></code> or <code><a href="bootstrap_iid.html">bootstrap_iid()</a></code>) simulate
+(such as those modified by <code><a href="simulate_analytical_iid.html">simulate_analytical_iid()</a></code> or <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code>) simulate
 each path from a draw of the distributions, drawing the samples of sample
 distributions in order so that the sample paths of earlier forecasts are
 kept. Other models are forecast from the means of the distributions, with a
@@ -148,18 +148,18 @@ a distribution and return a vector. To compute forecast medians, you can use
 
 
 <dt id="arg-simulate">simulate<a class="anchor" aria-label="anchor" href="#arg-simulate"></a></dt>
-<dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Please use <code><a href="simulate_iid.html">simulate_iid()</a></code> to wrap the model instead.</p></dd>
+<dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Please use <code><a href="simulate_analytical_iid.html">simulate_analytical_iid()</a></code> to wrap the model instead.</p></dd>
 
 
 <dt id="arg-bootstrap">bootstrap<a class="anchor" aria-label="anchor" href="#arg-bootstrap"></a></dt>
-<dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Please use <code><a href="bootstrap_iid.html">bootstrap_iid()</a></code> or <code><a href="bootstrap_iid.html">bootstrap_block()</a></code> to wrap the model instead.</p></dd>
+<dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Please use <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code> or <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_block()</a></code> to wrap the model instead.</p></dd>
 
 
 <dt id="arg-times">times<a class="anchor" aria-label="anchor" href="#arg-times"></a></dt>
 <dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> The number of sample paths
 for the deprecated <code>simulate</code> and <code>bootstrap</code> arguments. Please use the
-<code>times</code> argument of <code><a href="simulate_iid.html">simulate_iid()</a></code>, <code><a href="bootstrap_iid.html">bootstrap_iid()</a></code> or
-<code><a href="bootstrap_iid.html">bootstrap_block()</a></code> instead, which this doesn't change.</p></dd>
+<code>times</code> argument of <code><a href="simulate_analytical_iid.html">simulate_analytical_iid()</a></code>, <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code> or
+<code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_block()</a></code> instead, which this doesn't change.</p></dd>
 
 </dl></div>
     <div id="value">

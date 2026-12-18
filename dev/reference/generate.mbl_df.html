@@ -131,18 +131,18 @@ period after the end of the data.</p></dd>
 
 
 <dt id="arg-bootstrap">bootstrap<a class="anchor" aria-label="anchor" href="#arg-bootstrap"></a></dt>
-<dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Please use <code><a href="bootstrap_iid.html">bootstrap_iid()</a></code> or <code><a href="bootstrap_iid.html">bootstrap_block()</a></code> to wrap the model instead.</p></dd>
+<dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Please use <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code> or <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_block()</a></code> to wrap the model instead.</p></dd>
 
 
 <dt id="arg-bootstrap-block-size">bootstrap_block_size<a class="anchor" aria-label="anchor" href="#arg-bootstrap-block-size"></a></dt>
-<dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Please use <code><a href="bootstrap_iid.html">bootstrap_block()</a></code>'s <code>block_size</code> argument instead.</p></dd>
+<dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Please use <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_block()</a></code>'s <code>block_size</code> argument instead.</p></dd>
 
 </dl></div>
     <div id="details">
     <h2>Details</h2>
     <p>Innovations are sampled by the model's assumed error distribution, or
 resampled from the model's residuals for models modified with
-<code><a href="bootstrap_iid.html">bootstrap_iid()</a></code> or <code><a href="bootstrap_iid.html">bootstrap_block()</a></code>. If <code>new_data</code> contains the
+<code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code> or <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_block()</a></code>. If <code>new_data</code> contains the
 <code>.innov</code> column, those values will be treated as innovations for the
 simulated paths.</p>
     </div>
@@ -159,16 +159,16 @@ simulated paths.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># Key:       .model, .rep [5]</span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    .model    index .rep   .sim</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;mth&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 1</span> lm     1974 Jan 1     <span style="text-decoration: underline;">2</span>187.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 2</span> lm     1974 Feb 1     <span style="text-decoration: underline;">1</span>892.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 3</span> lm     1974 Mar 1     <span style="text-decoration: underline;">2</span>118.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 4</span> lm     1974 Apr 1     <span style="text-decoration: underline;">1</span>724.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 5</span> lm     1974 May 1     <span style="text-decoration: underline;">1</span>419.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 6</span> lm     1974 Jun 1     <span style="text-decoration: underline;">1</span>211.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span> lm     1974 Jul 1     <span style="text-decoration: underline;">1</span>332.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span> lm     1974 Aug 1     <span style="text-decoration: underline;">1</span>102.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span> lm     1974 Sep 1     <span style="text-decoration: underline;">1</span>053.</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span> lm     1974 Oct 1     <span style="text-decoration: underline;">1</span>722.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 1</span> lm     1974 Jan 1     <span style="text-decoration: underline;">2</span>238.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 2</span> lm     1974 Feb 1     <span style="text-decoration: underline;">1</span>856.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 3</span> lm     1974 Mar 1     <span style="text-decoration: underline;">2</span>310.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 4</span> lm     1974 Apr 1     <span style="text-decoration: underline;">1</span>623.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 5</span> lm     1974 May 1     <span style="text-decoration: underline;">1</span>457.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 6</span> lm     1974 Jun 1      946.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 7</span> lm     1974 Jul 1     <span style="text-decoration: underline;">1</span>164.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 8</span> lm     1974 Aug 1     <span style="text-decoration: underline;">1</span>070.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;"> 9</span> lm     1974 Sep 1     <span style="text-decoration: underline;">1</span>106.</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">10</span> lm     1974 Oct 1     <span style="text-decoration: underline;">1</span>451.</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 350 more rows</span></span>
 </code></pre></div>
     </div>
