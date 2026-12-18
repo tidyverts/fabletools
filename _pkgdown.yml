@@ -3,6 +3,13 @@ url: https://fabletools.tidyverts.org
 template:
   params:
     bootswatch: cosmo
+  opengraph:
+    image:
+      src: social-card.png
+      alt: "The fabletools hex sticker"
+    twitter:
+      creator: "@mitchoharawild"
+      card: summary
   includes:
     in_header: |
       <!-- Privacy-friendly analytics by Plausible -->
