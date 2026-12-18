@@ -44,10 +44,13 @@ test_that("decomposition modelling with a single component model", {
     expect_equal(
       distributional::variance(fc$y), distributional::variance(fc_direct$y)
     )
-    expect_equal(fitted(dcmp)$.fitted, fitted(direct)$.fitted)
     expect_equal(
-      residuals(dcmp, type = "response")$.resid,
-      residuals(direct, type = "response")$.resid
+      suppress_fitted_median(fitted(dcmp))$.fitted,
+      suppress_fitted_median(fitted(direct))$.fitted
+    )
+    expect_equal(
+      suppress_fitted_median(residuals(dcmp, type = "response"))$.resid,
+      suppress_fitted_median(residuals(direct, type = "response"))$.resid
     )
     expect_equal(residuals(dcmp)$.resid, residuals(direct)$.resid)
     set.seed(1)
@@ -108,7 +111,10 @@ test_that("decomposition modelling with a single component model", {
     quantile(forecast(dcmp, h = 3)$y, 0.8),
     quantile(forecast(direct, h = 3)$y, 0.8)
   )
-  expect_equal(fitted(dcmp)$.fitted, fitted(direct)$.fitted)
+  expect_equal(
+    suppress_fitted_median(fitted(dcmp))$.fitted,
+    suppress_fitted_median(fitted(direct))$.fitted
+  )
   
   # Seasonal data with a single model for every component
   data <- tsibble::as_tsibble(USAccDeaths)
@@ -145,7 +151,10 @@ test_that("refit() and interpolate() with component model regressors", {
     expect_equal(
       distributional::variance(fc$y), distributional::variance(fc_direct$y)
     )
-    expect_equal(fitted(dcmp)$.fitted, fitted(direct)$.fitted)
+    expect_equal(
+      suppress_fitted_median(fitted(dcmp))$.fitted,
+      suppress_fitted_median(fitted(direct))$.fitted
+    )
     expect_equal(residuals(dcmp)$.resid, residuals(direct)$.resid)
   }
   
@@ -209,9 +218,9 @@ test_that("combining decomposition models", {
   }
   fc <- forecast(cmbn, h = 3)
   expect_combined(dplyr::select(as.data.frame(fc), .model, index, .mean))
-  expect_combined(fitted(cmbn))
+  expect_combined(dplyr::select(as.data.frame(suppress_fitted_median(fitted(cmbn))), .model, index, .fitted))
   
-  resid <- residuals(cmbn, type = "response")
+  resid <- suppress_fitted_median(residuals(cmbn, type = "response"))
   resid <- split(resid$.resid, resid$.model)
   expect_equal(resid$avg, (resid$d + resid$e)/2)
   expect_equal(response(composite_row(cmbn$total, 1))$.response, 2 * us_deaths$value)

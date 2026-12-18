@@ -16,8 +16,8 @@ test_that("decomposition models are model data frames of their models", {
   # Results are those of the combined model, labelled by its column
   fc <- forecast(fit, h = 3)
   expect_equal(unique(fc$.model), c("dcmp", "named"))
-  expect_equal(unique(accuracy(fit)$.model), c("dcmp", "named"))
-  expect_equal(unique(augment(fit)$.model), c("dcmp", "named"))
+  expect_equal(unique(suppress_fitted_median(accuracy(fit))$.model), c("dcmp", "named"))
+  expect_equal(unique(suppress_fitted_median(augment(fit))$.model), c("dcmp", "named"))
   expect_equal(unique(generate(fit, h = 2)$.model), c("dcmp", "named"))
 
   # tidy() gives the estimates of each model, and glance() the combined model

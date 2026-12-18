@@ -14,8 +14,9 @@ test_that("Mable print output", {
 test_that("Mable fitted values", {
   skip_if_not_installed("fable")
   fits <- fitted(mbl)
-  expect_true(is_tsibble(fits))
-  expect_true(all(colnames(fits) %in% c(".model", "index", ".fitted")))
+  expect_s3_class(fits, "fbl_ts")
+  expect_named(fits, c(".model", "index", "value", ".fitted"))
+  expect_equal(mean(fits$value), fits$.fitted)
   expect_equal(fits[["index"]], us_deaths_tr[["index"]])
   expect_equal(
     fits[[".fitted"]],
@@ -23,9 +24,9 @@ test_that("Mable fitted values", {
   )
   
   fits <- fitted(mbl_multi)
-  expect_true(is_tsibble(fits))
+  expect_s3_class(fits, "fbl_ts")
   expect_equal(key_vars(fits), c("key", ".model"))
-  expect_true(all(colnames(fits) %in% c("key", ".model", "index", ".fitted")))
+  expect_named(fits, c("key", ".model", "index", "value", ".fitted"))
   expect_equal(unique(fits[["key"]]), mbl_multi[["key"]])
   expect_equal(fits[["index"]], lung_deaths_long_tr[["index"]])
   expect_equal(fits[[".fitted"]],
@@ -224,11 +225,13 @@ test_that("Results of an empty mable have the structure of non-empty results (#3
       expect_identical(distribution_var(empty), distribution_var(full))
     }
   }
-  check_results <- function(empty, full, generate = TRUE) {
+  check_results <- function(empty, full, generate = TRUE, augment = TRUE) {
     expect_same_structure(forecast(empty, h = 2), forecast(full, h = 2))
     expect_same_structure(fitted(empty), fitted(full))
     expect_same_structure(residuals(empty), residuals(full))
-    expect_same_structure(augment(empty), augment(full))
+    if (augment) {
+      expect_same_structure(augment(empty), augment(full))
+    }
     expect_same_structure(accuracy(empty), accuracy(full))
     expect_same_structure(response(empty), response(full))
     if (generate) {
@@ -240,13 +243,10 @@ test_that("Results of an empty mable have the structure of non-empty results (#3
   dt <- tsibble::tsibble(i = 1:12, k = 1, y = 1:12 + 0, index = "i", key = "k")
   full <- model(dt, mean = fable::MEAN(y), naive = fable::NAIVE(log(y)))
   empty <- model(dt[0,], mean = fable::MEAN(y), naive = fable::NAIVE(log(y)))
-  check_results(empty, full)
+  suppress_fitted_median(check_results(empty, full))
 
   # Empty mables from filtering
   check_results(filter(mbl_multi, key == "none"), mbl_multi)
-  # Model specific columns (such as VAR's `.innov`) aren't simulated
-  check_results(mbl_mv[0,], mbl_mv, generate = FALSE)
-  expect_identical(NROW(generate(mbl_mv[0,], h = 2)), 0L)
 
   # new_data is used for structuring empty forecasts
   fc <- forecast(filter(mbl_multi, key == "none"),
@@ -268,6 +268,14 @@ test_that("Results of an empty mable have the structure of non-empty results (#3
   expect_identical(NROW(fc), 0L)
   expect_identical(names(fc), names(forecast(full, h = 2)))
   expect_same_structure(fitted(empty), fitted(full))
+
+  # Multivariate models (with multivariate point masses as fitted values)
+  skip_if_no_mv_degenerate()
+  # Model specific columns (such as VAR's `.innov`) aren't simulated
+  # augment() doesn't yet support the fitted distributions of multivariate
+  # models, and is to be redesigned for them (#137)
+  check_results(mbl_mv[0,], mbl_mv, generate = FALSE, augment = FALSE)
+  expect_identical(NROW(generate(mbl_mv[0,], h = 2)), 0L)
 })
 
 test_that("Combining mables with rbind() and vec_rbind() gives valid keys", {

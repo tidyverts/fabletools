@@ -74,7 +74,7 @@ test_that("time-varying transformation parameters (#382)", {
     resp$.response,
     dplyr::left_join(resp, dt, by = c("key", "index"))$value
   )
-  fits <- fitted(mdl)
+  fits <- suppress_fitted_median(fitted(mdl))
   expect_true(all(is.finite(fits$.fitted)))
   expect_true(all(fits$.fitted > 100))
   fc <- forecast(mdl, new_data = new_dt)
@@ -95,7 +95,7 @@ test_that("time-varying transformation parameters (#382)", {
   expect_true("lambda" %in% names(mdl_ts$data))
 
   # Multi-step fitted values refit and forecast with the stored parameters
-  fits_h2 <- fitted(mdl[1,], h = 2)
+  fits_h2 <- suppress_fitted_median(fitted(mdl[1,], h = 2))
   expect_true(all(fits_h2$.fitted[-(1:2)] > 100, na.rm = TRUE))
 
   # refit() uses parameters from new_data
@@ -103,12 +103,12 @@ test_that("time-varying transformation parameters (#382)", {
     dplyr::mutate(lambda = ifelse(key == "mdeaths", 0.3, 0.2))
   mdl_refit <- refit(mdl, full)
   expect_equal(nrow(mdl_refit$ets[[1]]$data), nrow(dplyr::filter(full, key == "fdeaths")))
-  expect_true(all(fitted(mdl_refit)$.fitted > 100))
+  expect_true(all(suppress_fitted_median(fitted(mdl_refit))$.fitted > 100))
 
   # Equivalent to a length-1 (time invariant) parameter
   mdl_const <- model(dt, ets = fable::ETS(box_cox(value, dplyr::first(lambda))))
   expect_equal(response_vars(mdl_const), "value")
-  expect_equal(fitted(mdl_const)$.fitted, fits$.fitted)
+  expect_equal(suppress_fitted_median(fitted(mdl_const))$.fitted, fits$.fitted)
   expect_equal(
     forecast(mdl_const, h = 12)$.mean,
     fc$.mean

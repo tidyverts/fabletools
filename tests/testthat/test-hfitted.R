@@ -9,8 +9,9 @@ test_that("multi-step fitted values of a decomposition use hfitted() methods", {
   expect_same_hfitted <- function(dcmp, direct) {
     dcmp <- model(data, m = dcmp)
     direct <- model(data, m = direct)
-    expect_no_warning(fits <- fitted(dcmp, h = 2))
-    expect_equal(fits$.fitted, fitted(direct, h = 2)$.fitted)
+    # Models giving fitted points warn about their transformed responses
+    expect_no_warning(fits <- suppress_fitted_median(fitted(dcmp, h = 2)))
+    expect_equal(fits$.fitted, suppress_fitted_median(fitted(direct, h = 2))$.fitted)
   }
   
   expect_same_hfitted(

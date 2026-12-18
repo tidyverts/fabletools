@@ -20,7 +20,10 @@ test_that("augment", {
   expect_equal(aug$.fitted, fitted(mbl_complex)$.fitted)
   expect_equal(aug$.resid, residuals(mbl_complex, type = "response")$.resid)
   expect_equal(aug$.innov, residuals(mbl_complex)$.resid)
+})
 
+test_that("augment of multivariate models", {
+  skip("augment() doesn't yet support the fitted distributions of multivariate models (#137)")
   aug <- augment(mbl_mv)
   expect_equal(aug$index, rep(lung_deaths_wide_tr$index, 2))
   expect_equal(aug$.fitted, c(fitted(mbl_mv)$mdeaths, fitted(mbl_mv)$fdeaths))

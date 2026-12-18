@@ -12,12 +12,9 @@ test_that("accuracy() hints", {
 test_that("In-sample accuracy", {
   skip_if_not_installed("fable")
 
-  expect_warning(
-    accuracy(mbl, measures = interval_accuracy_measures),
-    'argument ".dist" is missing'
-  ) %>%
-    {is.na(.[["winkler"]])} %>%
-    expect_true()
+  # Models giving fitted points have point mass fitted distributions
+  acc_int <- expect_no_warning(accuracy(mbl, measures = interval_accuracy_measures))
+  expect_false(is.na(acc_int[["winkler"]]))
 
   acc <- accuracy(mbl)
   expect_equal(acc$.type, "Training")
@@ -47,7 +44,11 @@ test_that("In-sample accuracy", {
   expect_equal(dim(acc_complex), c(4,11))
   expect_equal(acc_complex[c(1,3), -2], acc_multi[,-2])
   expect_true(!any(map_lgl(acc_complex, compose(any, is.na))))
+})
 
+test_that("In-sample accuracy of multivariate models", {
+  skip_if_not_installed("fable")
+  skip_if_no_mv_degenerate()
   acc_mv <- accuracy(mbl_mv)
   expect_equal(
     acc_mv$.response,
