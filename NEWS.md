@@ -305,6 +305,8 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 
 * Increased the minimum required version of distributional to 0.6.0 for upstream
   improvements to statistics on transformed distributions (#442).
+* `accuracy()` of a mable now computes interval and distribution measures from
+  the fitted distributions (#137).
 * fabletools now requires R 4.1.0 or later.
 * Increased the minimum required versions of rlang to 1.0.0, vctrs to 0.3.0
   and lifecycle to 1.0.0, matching the functionality used by fabletools.
@@ -322,6 +324,9 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 
 ## Breaking changes
 
+* `fitted()` now returns a fable of fitted distributions, with `.fitted` as
+  their mean, so back-transformed fitted values are means rather than medians.
+  Models' `fitted()` methods may return distributions (#137).
 * `forecast()` of a model now returns its forecast distribution, and of a list
   of models (a column of a mable) a list of their forecast distributions,
   rather than fables. The fable of a mable's forecasts is built from these

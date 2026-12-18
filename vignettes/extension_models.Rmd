@@ -182,7 +182,7 @@ tibble::tribble(
   "`glance()`", "tibble of statistics", "Extract summary statistics from the model",
   "`augment()`", "tibble of data", "Augment a dataset with information from the model",
   "`components()`", "dable of components", "Extract decomposed elements from the model",
-  "`fitted()`", "numeric", "Extract fitted values from the model",
+  "`fitted()`", "distribution", "Extract the distributions of fitted values from the model",
   "`residuals()`", "numeric", "Extract residuals from the model"
 ) %>% 
   knitr::kable()
@@ -324,11 +324,17 @@ us_acc_deaths %>%
   report()
 ```
 
+The `fitted()` method returns the distribution of each fitted value on the model's (transformed) scale, like `forecast()`.
+
 ```{r}
 #' @importFrom fabletools fitted
 #' @export
 fitted.model_smean <- function(object, ...){
-  object$fitted
+  m <- length(object$coef)
+  season_id <- seq(0, object$n - 1) %% m
+  season_sd <- vapply(split(object$residuals, season_id), FUN = sd,
+                      FUN.VALUE = numeric(1L), USE.NAMES = FALSE, na.rm = TRUE)
+  distributional::dist_normal(object$fitted, season_sd[season_id + 1])
 }
 
 fitted(fit)
@@ -350,8 +356,8 @@ residuals(fit)
 components.model_smean <- function(object, ...){
   # Create a tsibble of the components
   dcmp <- tibble::tibble(
-    !!object$y_name := fitted(object) + residuals(object),
-    season = fitted(object),
+    !!object$y_name := object$fitted + residuals(object),
+    season = object$fitted,
     remainder = residuals(object)
   )
   
