@@ -269,17 +269,18 @@ nest_keys <- function(.data, nm = "data", gaps = FALSE){
     length(steps) > 1
   }
   gaps <- gaps && !is.null(idx_num)
-  out[[nm]] <- map(row_indices, function(x, i, j){
-    out <- if(is.null(j)) x[i,] else x[i,j]
-    out <- build_tsibble_meta(
-      out,
-      key_data = as_tibble(list(.rows = list(seq_along(i)))),
+  x <- as_tibble(.data)
+  if(!is.null(col_nest)) x <- x[col_nest]
+  out[[nm]] <- map2(vec_chop(x, row_indices), row_indices, function(x, i){
+    x <- build_tsibble_meta(
+      x,
+      key_data = new_tibble(list(.rows = list(seq_along(i))), nrow = 1L),
       index = idx, index2 = idx2, ordered = ordered,
-      interval = series_interval(i, out[[idx]])
+      interval = series_interval(i, x[[idx]])
     )
-    if(gaps) attr(out, "gaps") <- series_gaps(i)
-    out
-  }, x = as_tibble(.data), j = col_nest)
+    if(gaps) attr(x, "gaps") <- series_gaps(i)
+    x
+  })
   as_tibble(out)
 }
 
