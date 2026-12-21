@@ -244,13 +244,24 @@ nest_keys <- function(.data, nm = "data"){
   idx2 <- index2_var(.data)
   ordered <- is_ordered(.data)
   regular <- is_regular(.data)
+  # Interval of each series, shared by series with the same time steps, as
+  # interval_pull() of these index classes only depends on as.double() steps
+  idx_col <- .data[[idx]]
+  idx_num <- if(inherits(idx_col, c("yearquarter", "yearmonth", "yearweek", "Date", "POSIXt", "hms"))) as.double(idx_col)
+  intervals <- list()
+  series_interval <- function(i, idx_series){
+    if(length(i) < 2 || !regular) return(interval(.data))
+    if(is.null(idx_num)) return(interval_pull(idx_series))
+    steps <- paste(sort(unique(round(abs(diff(idx_num[i])), digits = 6))), collapse = ",")
+    intervals[[steps]] <<- intervals[[steps]] %||% interval_pull(idx_series)
+  }
   out[[nm]] <- map(row_indices, function(x, i, j){
     out <- if(is.null(j)) x[i,] else x[i,j]
     build_tsibble_meta(
-      out, 
+      out,
       key_data = as_tibble(list(.rows = list(seq_along(i)))),
-      index = idx, index2 = idx2, ordered = ordered, 
-      interval = if(length(i) > 1 && regular) interval_pull(out[[idx]]) else interval(.data)
+      index = idx, index2 = idx2, ordered = ordered,
+      interval = series_interval(i, out[[idx]])
     )
   }, x = as_tibble(.data), j = col_nest)
   as_tibble(out)
