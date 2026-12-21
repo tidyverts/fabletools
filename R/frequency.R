@@ -70,6 +70,15 @@ common_periods.list <- function(x){
 # (days in a year, weeks in a year) use the usual approximations.
 common_periods_granules <- function(x){
   if(is_empty(x) || any(map_lgl(x, function(g) is.na(g@n)))) return(NULL)
+  # The periods only depend on the time units, so they are computed once
+  key <- rlang::hash(x)
+  if(!is.null(periods <- granule_periods[[key]])) return(periods)
+  granule_periods[[key]] <- common_periods_granules_compute(x)
+}
+
+granule_periods <- new.env(parent = emptyenv())
+
+common_periods_granules_compute <- function(x){
   cal <- mixtime::cal_gregorian
   
   per_day <- granules_per_unit(x, cal$day(1L))
