@@ -81,7 +81,15 @@ behaviour to the response. This is a tidy implementation of
 
     <div id="ref-usage">
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="co"># S3 method for class 'mbl_df'</span></span>
-<span><span class="fu"><a href="https://generics.r-lib.org/reference/generate.html" class="external-link">generate</a></span><span class="op">(</span><span class="va">x</span>, new_data <span class="op">=</span> <span class="cn">NULL</span>, h <span class="op">=</span> <span class="cn">NULL</span>, times <span class="op">=</span> <span class="fl">1</span>, seed <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://generics.r-lib.org/reference/generate.html" class="external-link">generate</a></span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  new_data <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  h <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  times <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  <span class="va">...</span>,</span>
+<span>  .progress <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'mdl_ts'</span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/generate.html" class="external-link">generate</a></span><span class="op">(</span></span>
@@ -130,6 +138,14 @@ period after the end of the data.</p></dd>
 <dd><p>Additional arguments for individual simulation methods.</p></dd>
 
 
+<dt id="arg--progress">.progress<a class="anchor" aria-label="anchor" href="#arg--progress"></a></dt>
+<dd><p>Whether to show a progress bar (<code>TRUE</code> or <code>FALSE</code>), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see <code><a href="https://rlang.r-lib.org/reference/is_interactive.html" class="external-link">rlang::is_interactive()</a></code>). How
+progress bars are shown is configured with cli's options (see
+<a href="https://cli.r-lib.org/reference/cli-config.html" class="external-link">cli::cli-config</a>).</p></dd>
+
+
 <dt id="arg-bootstrap">bootstrap<a class="anchor" aria-label="anchor" href="#arg-bootstrap"></a></dt>
 <dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Please use <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code> or <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_block()</a></code> to wrap the model instead.</p></dd>
 
@@ -145,6 +161,39 @@ resampled from the model's residuals for models modified with
 <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_iid()</a></code> or <code><a href="simulate_bootstrap_iid.html">simulate_bootstrap_block()</a></code>. If <code>new_data</code> contains the
 <code>.innov</code> column, those values will be treated as innovations for the
 simulated paths.</p>
+    </div>
+    <div id="parallel">
+    <h2>Parallel</h2>
+
+
+
+<p>Models can be estimated in parallel with the
+<a href="https://cran.r-project.org/package=mirai" class="external-link">mirai</a> package. Start parallel
+workers with <code><a href="https://mirai.r-lib.org/reference/daemons.html" class="external-link">mirai::daemons()</a></code> (for example, <code>mirai::daemons(4)</code>), and the
+models for each series are then estimated in parallel. The same applies to
+other computations on the models of a mable, such as <code><a href="https://generics.r-lib.org/reference/forecast.html" class="external-link">forecast()</a></code>,
+<code><a href="https://generics.r-lib.org/reference/generate.html" class="external-link">generate()</a></code>, <code><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted()</a></code> and <code><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals()</a></code>. Use <code>mirai::daemons(0)</code> to stop
+the workers and compute sequentially again. Workers can also be started on
+other machines; see <code><a href="https://mirai.r-lib.org/reference/daemons.html" class="external-link">mirai::daemons()</a></code>.</p>
+<p>Results computed in parallel are reproducible from <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>, whatever
+the number of workers: each series is given its own random number stream
+(any <code>seed</code> given to <code><a href="https://mirai.r-lib.org/reference/daemons.html" class="external-link">mirai::daemons()</a></code> is not used). These streams differ
+from those used sequentially, so random results (such as sample paths from
+<code><a href="https://generics.r-lib.org/reference/generate.html" class="external-link">generate()</a></code>) differ between parallel and sequential computation.</p>
+<p>Warnings and messages from the workers are shown once their results are
+returned. Printed output (such as tracing) from models is only shown if the
+workers are started with <code>mirai::daemons(output = TRUE)</code>.</p>
+<p>Options:</p><ul><li><p><code>fabletools.compute</code>: the mirai compute profile to use (the <code>.compute</code>
+argument of <code><a href="https://mirai.r-lib.org/reference/daemons.html" class="external-link">mirai::daemons()</a></code>). The default profile is used if not set.</p></li>
+<li><p><code>fabletools.chunk_size</code>: the number of models computed in each parallel
+task. By default the work is split into four tasks per worker.</p></li>
+</ul><p>Parallel processing with <a href="https://cran.r-project.org/package=future" class="external-link">future</a>
+(by setting a <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>) is <a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a>, and
+is only used when mirai workers have not been started.</p>
+<p>Workers load the installed versions of fabletools and model packages (such
+as fable). Packages used in a model's formula are loaded as needed, and
+objects from the global environment used in a formula are sent with the
+model.</p>
     </div>
 
     <div id="ref-examples">

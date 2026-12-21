@@ -92,7 +92,8 @@ about transformations in the fable framework can be found in
 <span>  new_data <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  h <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  point_forecast <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>.mean <span class="op">=</span> <span class="va">mean</span><span class="op">)</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  <span class="va">...</span>,</span>
+<span>  .progress <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'mdl_ts'</span></span>
@@ -147,6 +148,14 @@ a distribution and return a vector. To compute forecast medians, you can use
 <dd><p>Additional arguments for forecast model methods.</p></dd>
 
 
+<dt id="arg--progress">.progress<a class="anchor" aria-label="anchor" href="#arg--progress"></a></dt>
+<dd><p>Whether to show a progress bar (<code>TRUE</code> or <code>FALSE</code>), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see <code><a href="https://rlang.r-lib.org/reference/is_interactive.html" class="external-link">rlang::is_interactive()</a></code>). How
+progress bars are shown is configured with cli's options (see
+<a href="https://cli.r-lib.org/reference/cli-config.html" class="external-link">cli::cli-config</a>).</p></dd>
+
+
 <dt id="arg-simulate">simulate<a class="anchor" aria-label="anchor" href="#arg-simulate"></a></dt>
 <dd><p><a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a> Please use <code><a href="simulate_analytical_iid.html">simulate_analytical_iid()</a></code> to wrap the model instead.</p></dd>
 
@@ -187,6 +196,39 @@ A specific forecast interval can be extracted from the distribution using the
 <code><a href="https://pkg.mitchelloharawild.com/distributional/reference/hilo.html" class="external-link">hilo()</a></code> function, and multiple intervals can be obtained using <code><a href="report.html">report()</a></code>.
 These intervals are stored in a single column using the <code>hilo</code> class, to
 extract the numerical upper and lower bounds you can use <code><a href="unpack_hilo.html">unpack_hilo()</a></code>.</p>
+    </div>
+    <div id="parallel">
+    <h2>Parallel</h2>
+
+
+
+<p>Models can be estimated in parallel with the
+<a href="https://cran.r-project.org/package=mirai" class="external-link">mirai</a> package. Start parallel
+workers with <code><a href="https://mirai.r-lib.org/reference/daemons.html" class="external-link">mirai::daemons()</a></code> (for example, <code>mirai::daemons(4)</code>), and the
+models for each series are then estimated in parallel. The same applies to
+other computations on the models of a mable, such as <code><a href="https://generics.r-lib.org/reference/forecast.html" class="external-link">forecast()</a></code>,
+<code><a href="https://generics.r-lib.org/reference/generate.html" class="external-link">generate()</a></code>, <code><a href="https://rdrr.io/r/stats/fitted.values.html" class="external-link">fitted()</a></code> and <code><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals()</a></code>. Use <code>mirai::daemons(0)</code> to stop
+the workers and compute sequentially again. Workers can also be started on
+other machines; see <code><a href="https://mirai.r-lib.org/reference/daemons.html" class="external-link">mirai::daemons()</a></code>.</p>
+<p>Results computed in parallel are reproducible from <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>, whatever
+the number of workers: each series is given its own random number stream
+(any <code>seed</code> given to <code><a href="https://mirai.r-lib.org/reference/daemons.html" class="external-link">mirai::daemons()</a></code> is not used). These streams differ
+from those used sequentially, so random results (such as sample paths from
+<code><a href="https://generics.r-lib.org/reference/generate.html" class="external-link">generate()</a></code>) differ between parallel and sequential computation.</p>
+<p>Warnings and messages from the workers are shown once their results are
+returned. Printed output (such as tracing) from models is only shown if the
+workers are started with <code>mirai::daemons(output = TRUE)</code>.</p>
+<p>Options:</p><ul><li><p><code>fabletools.compute</code>: the mirai compute profile to use (the <code>.compute</code>
+argument of <code><a href="https://mirai.r-lib.org/reference/daemons.html" class="external-link">mirai::daemons()</a></code>). The default profile is used if not set.</p></li>
+<li><p><code>fabletools.chunk_size</code>: the number of models computed in each parallel
+task. By default the work is split into four tasks per worker.</p></li>
+</ul><p>Parallel processing with <a href="https://cran.r-project.org/package=future" class="external-link">future</a>
+(by setting a <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>) is <a href="https://lifecycle.r-lib.org/articles/stages.html#deprecated" class="external-link"><img src="figures/lifecycle-deprecated.svg" alt="[Deprecated]"></a>, and
+is only used when mirai workers have not been started.</p>
+<p>Workers load the installed versions of fabletools and model packages (such
+as fable). Packages used in a model's formula are loaded as needed, and
+objects from the global environment used in a formula are sent with the
+model.</p>
     </div>
 
     <div id="ref-examples">

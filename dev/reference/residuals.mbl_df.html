@@ -79,7 +79,7 @@ be returned containing these residuals.</p>
 
     <div id="ref-usage">
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="co"># S3 method for class 'mbl_df'</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span>, .progress <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'mdl_ts'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals</a></span><span class="op">(</span><span class="va">object</span>, type <span class="op">=</span> <span class="st">"innovation"</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
@@ -95,6 +95,14 @@ be returned containing these residuals.</p>
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Other arguments passed to the model method for <code><a href="https://rdrr.io/r/stats/residuals.html" class="external-link">residuals()</a></code></p></dd>
+
+
+<dt id="arg--progress">.progress<a class="anchor" aria-label="anchor" href="#arg--progress"></a></dt>
+<dd><p>Whether to show a progress bar (<code>TRUE</code> or <code>FALSE</code>), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see <code><a href="https://rlang.r-lib.org/reference/is_interactive.html" class="external-link">rlang::is_interactive()</a></code>). How
+progress bars are shown is configured with cli's options (see
+<a href="https://cli.r-lib.org/reference/cli-config.html" class="external-link">cli::cli-config</a>).</p></dd>
 
 
 <dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>

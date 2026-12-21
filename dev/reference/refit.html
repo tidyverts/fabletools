@@ -79,7 +79,7 @@ with or without re-estimation of the parameters.</p>
 
     <div id="ref-usage">
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="co"># S3 method for class 'mbl_df'</span></span>
-<span><span class="fu"><a href="https://generics.r-lib.org/reference/refit.html" class="external-link">refit</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">new_data</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://generics.r-lib.org/reference/refit.html" class="external-link">refit</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">new_data</span>, <span class="va">...</span>, .progress <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S3 method for class 'mdl_ts'</span></span>
 <span><span class="fu"><a href="https://generics.r-lib.org/reference/refit.html" class="external-link">refit</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">new_data</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
@@ -99,6 +99,14 @@ with or without re-estimation of the parameters.</p>
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Additional optional arguments for refit methods.</p></dd>
+
+
+<dt id="arg--progress">.progress<a class="anchor" aria-label="anchor" href="#arg--progress"></a></dt>
+<dd><p>Whether to show a progress bar (<code>TRUE</code> or <code>FALSE</code>), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see <code><a href="https://rlang.r-lib.org/reference/is_interactive.html" class="external-link">rlang::is_interactive()</a></code>). How
+progress bars are shown is configured with cli's options (see
+<a href="https://cli.r-lib.org/reference/cli-config.html" class="external-link">cli::cli-config</a>).</p></dd>
 
 </dl></div>
 
