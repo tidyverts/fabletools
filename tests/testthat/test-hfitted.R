@@ -61,11 +61,11 @@ test_that("multi-step fitted values of fits with several classes", {
   fits <- fitted(with_classes("test_sub", "test_parent"), h = 2)
   expect_equal(fits$.fitted, rep(2, 10))
   
-  # A class which refits differently doesn't use the parent's hfitted()
+  # hfitted() methods are inherited, even by classes with their own refit()
   registerS3method(
     "refit", "test_refit", function(object, new_data, ...) NextMethod(),
     envir = asNamespace("generics")
   )
   fits <- fitted(with_classes("test_refit", "test_parent"), h = 2)
-  expect_equal(fits$.fitted, fitted(fit$m[[1]], h = 2)$.fitted)
+  expect_equal(fits$.fitted, rep(2, 10))
 })

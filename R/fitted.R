@@ -167,13 +167,12 @@ hfitted.mdl_ts <- function(object, h, ...) {
   # A single component decomposition model is fitted by its component model
   component <- attr(object[["fit"]], "component_model")
   mdl_fit <- (component %||% object)[["fit"]]
-  fn <- hfitted_method(mdl_fit)
 
-  if(!is.null(fn)) {
+  if(any(map_lgl(class(mdl_fit), has_s3_method, generic = "hfitted"))) {
     # Direct hfitted method is available. A component model's values are first
     # back-transformed with its own transformation.
     parts <- if(is.null(component)) {
-      as_fitted_values(fn(object[["fit"]], h=h, ...))
+      as_fitted_values(hfitted(object[["fit"]], h=h, ...))
     } else {
       fits <- hfitted(component, h = h, ...)
       list(
@@ -226,16 +225,4 @@ hfitted.mdl_ts <- function(object, h, ...) {
 
 has_s3_method <- function(class, generic) {
   !is.null(utils::getS3method(generic, class, optional = TRUE))
-}
-
-# The hfitted() method inherited by a model's fit, if any. A class with its own
-# refit() method but no hfitted() method doesn't inherit from later classes, as
-# their method may not apply (e.g. ARFIMA extends ARIMA, but its ARIMA is for
-# the fractionally differenced data).
-hfitted_method <- function(fit) {
-  for(cls in class(fit)) {
-    if(has_s3_method(cls, "hfitted")) return(utils::getS3method("hfitted", cls))
-    if(has_s3_method(cls, "refit")) break
-  }
-  NULL
 }
