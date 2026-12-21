@@ -337,6 +337,10 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   on the left hand side of a model formula (including `resp()` and `vars()`),
   and the specials and regressors on the right hand side.
 * Documentation improvements (#281, #371, #389, #410).
+* Added `check_gaps()`, `check_regular()` and `check_ordered()` for the `check`
+  function of model classes. When models are estimated with `model()`, the gaps
+  of every series are found together, which is much faster than using
+  `tsibble::has_gaps()` for each series.
 * The reconciliation functions (`reconcile_*()`) now give an informative
   error when they aren't applied to a column of models, rather than failing
   later in `forecast()`.

@@ -142,7 +142,7 @@ Check that specified model(s) are model definitions.", nm[which(!is_mdl)[1]]))
   }
   
   data_cols <- names(.data)
-  .data <- nest_keys(.data, "lst_data")
+  .data <- nest_keys(.data, "lst_data", gaps = TRUE)
   
   # Global variables used by the formulas aren't available to parallel
   # workers, so they are kept with each model definition (#412).

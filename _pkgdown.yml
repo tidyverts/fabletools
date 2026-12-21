@@ -193,6 +193,7 @@ reference:
     - new_model_class
     - new_specials
     - special_xreg
+    - check_gaps
     - common_xregs
     - common_periods
     - model_lhs

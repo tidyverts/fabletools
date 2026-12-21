@@ -22,13 +22,18 @@ estimate.tbl_ts <- function(.data, .model, ...){
   }
   # Composite models (such as decomposition models) are estimated as a model
   # data frame of their models, with one row.
-  if(is_composite_spec(.model)) return(.model$composite(.data))
+  if(is_composite_spec(.model)) {
+    attr(.data, "gaps") <- NULL
+    return(.model$composite(.data))
+  }
   .model$stage <- "estimate"
   # Clear any leftover lag() memory and trend() origin from a prior estimate()
   # reusing `.model`.
   .model$recent_data <- NULL
   .model$origin <- NULL
   .model$add_data(.data)
+  # The known gaps of the data (from `model()`) are only for `check_gaps()`
+  attr(.data, "gaps") <- NULL
   validate_formula(.model, .data)
   parsed <- parse_model(.model)
   

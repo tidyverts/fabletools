@@ -52,6 +52,7 @@ model_definition <- R6::R6Class(NULL,
     data = NULL,
     add_data = function(.data){
       self$check(.data)
+      attr(.data, "gaps") <- NULL
       # Add data origin if not yet known (fitting model)
       if(is.null(self$origin) && NROW(.data) > 0) {
         self$origin <- .data[[index_var(.data)]][1]

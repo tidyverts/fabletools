@@ -231,7 +231,9 @@ nest_grps <- function(.data, nm = "data"){
   out
 }
 
-nest_keys <- function(.data, nm = "data"){
+# Nest the series of a tsibble. With `gaps = TRUE`, whether each series has
+# implicit gaps is stored in its "gaps" attribute for `check_gaps()`.
+nest_keys <- function(.data, nm = "data", gaps = FALSE){
   out <- unclass(key_data(.data))
   key <- key_vars(.data)
   row_indices <- out[[length(out)]]
@@ -247,22 +249,36 @@ nest_keys <- function(.data, nm = "data"){
   # Interval of each series, shared by series with the same time steps, as
   # interval_pull() of these index classes only depends on as.double() steps
   idx_col <- .data[[idx]]
-  idx_num <- if(inherits(idx_col, c("yearquarter", "yearmonth", "yearweek", "Date", "POSIXt", "hms"))) as.double(idx_col)
+  share_interval <- inherits(idx_col, c("yearquarter", "yearmonth", "yearweek", "Date", "POSIXt", "hms"))
+  idx_num <- if(share_interval || (is.numeric(idx_col) && !is.object(idx_col))) as.double(idx_col)
   intervals <- list()
   series_interval <- function(i, idx_series){
     if(length(i) < 2 || !regular) return(interval(.data))
-    if(is.null(idx_num)) return(interval_pull(idx_series))
+    if(!share_interval) return(interval_pull(idx_series))
     steps <- paste(sort(unique(round(abs(diff(idx_num[i])), digits = 6))), collapse = ",")
     intervals[[steps]] <<- intervals[[steps]] %||% interval_pull(idx_series)
   }
+  # A regular series has gaps if its time steps differ, as its interval is
+  # their gcd. Fractional steps are left to tsibble::has_gaps() (NULL).
+  series_gaps <- function(i){
+    if(length(i) < 2 || !regular) return(FALSE)
+    x <- idx_num[i]
+    if(is.unsorted(x)) x <- sort(x)
+    steps <- unique(round(diff(x), digits = 6))
+    if(any(steps %% 1 != 0)) return(NULL)
+    length(steps) > 1
+  }
+  gaps <- gaps && !is.null(idx_num)
   out[[nm]] <- map(row_indices, function(x, i, j){
     out <- if(is.null(j)) x[i,] else x[i,j]
-    build_tsibble_meta(
+    out <- build_tsibble_meta(
       out,
       key_data = as_tibble(list(.rows = list(seq_along(i)))),
       index = idx, index2 = idx2, ordered = ordered,
       interval = series_interval(i, out[[idx]])
     )
+    if(gaps) attr(out, "gaps") <- series_gaps(i)
+    out
   }, x = as_tibble(.data), j = col_nest)
   as_tibble(out)
 }
