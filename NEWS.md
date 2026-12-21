@@ -337,6 +337,9 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
   on the left hand side of a model formula (including `resp()` and `vars()`),
   and the specials and regressors on the right hand side.
 * Documentation improvements (#281, #371, #389, #410).
+* Estimating models for many series with `model()` is faster, as work shared by
+  the series (such as parsing the model formula and finding the interval of
+  each series) is no longer repeated for each series.
 * Added `check_gaps()`, `check_regular()` and `check_ordered()` for the `check`
   function of model classes. When models are estimated with `model()`, the gaps
   of every series are found together, which is much faster than using

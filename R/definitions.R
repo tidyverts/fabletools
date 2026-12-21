@@ -47,6 +47,8 @@ model_definition <- R6::R6Class(NULL,
       }
       dplyr::lag(c(start, x), n = n, ...)[seq_along(x) + length(start)]
     },
+    parsed_lhs = NULL, # Parsed response, reused for each series
+    parsed_rhs = NULL, # Parsed specials, reused for each series
     recent_data = NULL, # Used in short term memory for lagged operators
     stage = NULL, # Identifies the current operation
     data = NULL,

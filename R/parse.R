@@ -107,9 +107,15 @@ parse_model_rhs <- function(model){
   # if(length(model$specials) == 0){
   #   return(list(specials = NULL))
   # }
-  rhs <- model_rhs(model)
-  specials <- parse_specials(rhs, specials = model$specials)
-  map(specials, function(.x){
+  # The specials of a formula are parsed once, and reused for every series
+  cache <- model$parsed_rhs
+  if(is.null(cache) || !identical(cache$formula, model$formula)){
+    rhs <- model_rhs(model)
+    cache <- list(formula = model$formula, specials = parse_specials(rhs, specials = model$specials))
+    # Model definitions from fabletools <= 0.8.0 can't keep the parsed specials
+    if(env_has(model, "parsed_rhs")) model$parsed_rhs <- cache
+  }
+  map(cache$specials, function(.x){
       map(.x, eval_tidy, data = model$data, env = model$specials)
   })
 }
@@ -119,6 +125,14 @@ parse_model_rhs <- function(model){
 #' @inheritParams parse_model
 #' @keywords internal
 parse_model_lhs <- function(model){
+  # Reuse the response parsed from an earlier series if it didn't depend on its data
+  cache <- model$parsed_lhs
+  if(!is.null(cache) && NROW(model$data) > 1 && identical(cache$formula, model$formula)){
+    check_back_transformation(cache$parsed, model)
+    return(cache$parsed)
+  }
+  tied <- FALSE
+  
   model_lhs <- model_lhs(model)
   if(is_call(model_lhs) && call_name(model_lhs) == "vars"){
     model_lhs[[1]] <- sym("exprs")
@@ -214,6 +228,7 @@ parse_model_lhs <- function(model){
           
           # handle unspecified response with equal length args
           if((length(resp_loc) == 0) && (sum(len == max(len)) > 1)) {
+            tied <<- TRUE
             return(list(call("resp", x)))
           }
           
@@ -274,7 +289,22 @@ parse_model_lhs <- function(model){
     new_transformation
   )
   
-  # Test combinations of transformations to see if they are valid
+  parsed <- list(
+    expressions = response_exprs,
+    response = syms(responses),
+    transformation = transformations
+  )
+  check_back_transformation(parsed, model)
+  if(NROW(model$data) > 1 && !tied && all(lengths(transform_args) == 0) && env_has(model, "parsed_lhs")){
+    model$parsed_lhs <- list(formula = model$formula, parsed = parsed)
+  }
+  parsed
+}
+
+# Test combinations of transformations to see if they are valid
+check_back_transformation <- function(parsed, model){
+  transformations <- parsed$transformation
+  responses <- map_chr(parsed$response, as_label)
   comb_trans <- map_lgl(transformations, function(x) 
     length(all.names(body(x))) > length(all.vars(body(x))) + 1)
   map2(transformations[comb_trans], responses[comb_trans], function(trans, resp){
@@ -290,10 +320,5 @@ parse_model_lhs <- function(model){
 Please specify a valid form of your transformation using `new_transformation()`.")
     }
   })
-  
-  list(
-    expressions = response_exprs,
-    response = syms(responses),
-    transformation = transformations
-  )
+  invisible()
 }

@@ -218,3 +218,27 @@ test_that("Model response identification", {
   expect_identical(capture.output(mdl_trans), capture.output(gdp_trans))
 })
 
+
+test_that("formulas are parsed once for all series, unless the parse uses their data", {
+  dt <- tsibble(
+    k = rep(c("a", "b"), each = 5), idx = rep(1:5, 2), y = c(1:5, 11:15),
+    key = k, index = idx
+  )
+  
+  # The response is parsed once and shared by every series
+  mdl <- model(dt, m = no_specials(log(y + 1)))
+  expect_identical(mdl$m[[1]]$transformation, mdl$m[[2]]$transformation)
+  
+  # Length one values from the data are found for each series
+  mdl <- model(dt, m = no_specials(log(y + mean(y))))
+  expect_equal(get("mean(y)", get_env(mdl$m[[1]]$transformation[[1]])), 3)
+  expect_equal(get("mean(y)", get_env(mdl$m[[2]]$transformation[[1]])), 13)
+  
+  # Back-transformations are checked with the data of each series
+  spec <- no_specials(log(y + 1))
+  estimate(dt[1:5, ], spec)
+  expect_error(
+    suppressWarnings(estimate(mutate(dt[6:10, ], y = -y), spec)),
+    "valid back-transformation"
+  )
+})
