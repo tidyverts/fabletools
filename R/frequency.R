@@ -151,11 +151,11 @@ get_frequencies.Period <- function(period, data, ...){
   granules <- interval_granules(interval)
   
   interval <- if(is.null(granules)) {
-    with(interval, lubridate::years(year) + 
-      lubridate::period(3*quarter + month, units = "month") + lubridate::weeks(week) +
-      lubridate::days(day) + lubridate::hours(hour) + lubridate::minutes(minute) + 
-      lubridate::seconds(second) + lubridate::milliseconds(millisecond) + 
-      lubridate::microseconds(microsecond) + lubridate::nanoseconds(nanosecond))
+    with(vctrs::vec_data(interval), lubridate::period(
+      c(year, 3*quarter + month, week, day, hour, minute,
+        second + millisecond/1e3 + microsecond/1e6 + nanosecond/1e9),
+      units = c("year", "month", "week", "day", "hour", "minute", "second")
+    ))
   } else {
     reduce(map(granules, granule_as_period), `+`)
   }
