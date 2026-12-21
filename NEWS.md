@@ -340,6 +340,13 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 * Estimating models for many series with `model()` is faster, as work shared by
   the series (such as parsing the model formula and finding the interval of
   each series) is no longer repeated for each series.
+* The `trend()`, `season()` and `fourier()` specials of `common_xregs` are
+  faster, as they compute their regressors directly from the time index.
+  `season()` now gives an informative error for seasonal periods of less than
+  2 observations, and gives missing values (rather than dropping rows) for
+  times in an incomplete seasonal period of a non-integer length.
+* `get_frequencies()` accepts the interval of a tsibble in place of the
+  tsibble.
 * Added `check_gaps()`, `check_regular()` and `check_ordered()` for the `check`
   function of model classes. When models are estimated with `model()`, the gaps
   of every series are found together, which is much faster than using

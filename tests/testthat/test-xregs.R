@@ -6,26 +6,26 @@ xreg_tsbl <- function(idx, ...) {
 
 test_that("trend() knots and origin must match the index", {
   x <- xreg_tsbl(as.Date("2020-01-01") + 0:9)
-  expect_equal(fbl_trend(x, origin = as.Date("2020-01-01"))$trend, 1:10)
+  expect_equal(time_trend(x$t, origin = as.Date("2020-01-01"), interval = tsibble::interval(x))[, "trend"], 1:10)
   expect_equal(
-    fbl_trend(x, knots = as.Date("2020-01-05"), origin = x$t[1])[[2]],
+    time_trend(x$t, knots = as.Date("2020-01-05"), origin = x$t[1], interval = tsibble::interval(x))[, 2],
     c(rep(0, 5), 1:5)
   )
-  expect_error(fbl_trend(x, knots = "2020-01-05"), "knots")
-  expect_error(fbl_trend(x, origin = 18262), "origin")
+  expect_error(time_trend(x$t, knots = "2020-01-05", interval = tsibble::interval(x)), "knots")
+  expect_error(time_trend(x$t, origin = 18262, interval = tsibble::interval(x)), "origin")
 
   # Compatible classes are converted
   x <- xreg_tsbl(as.POSIXct("2020-01-01", tz = "UTC") + 3600*(0:9))
-  expect_equal(fbl_trend(x, origin = as.Date("2020-01-01"))$trend, 1:10)
+  expect_equal(time_trend(x$t, origin = as.Date("2020-01-01"), interval = tsibble::interval(x))[, "trend"], 1:10)
 })
 
 test_that("trend() accepts fractional knots for integer indices", {
   x <- xreg_tsbl(2000:2005)
   expect_equal(
-    fbl_trend(x, knots = 2002.5, origin = x$t[1])[[2]],
+    time_trend(x$t, knots = 2002.5, origin = x$t[1], interval = tsibble::interval(x))[, 2],
     c(0, 0, 0, 0.5, 1.5, 2.5)
   )
-  expect_equal(fbl_trend(x, origin = 1999.5)$trend, 1.5:6.5)
+  expect_equal(time_trend(x$t, origin = 1999.5, interval = tsibble::interval(x))[, "trend"], 1.5:6.5)
 })
 
 test_that("trend() knots and origin must match a mixtime index's resolution", {
@@ -35,28 +35,28 @@ test_that("trend() knots and origin must match a mixtime index's resolution", {
     inherits(tsibble::interval(x), "mixtime::mt_unit"),
     "tsibble intervals are not mixtime time units"
   )
-  expect_equal(fbl_trend(x, origin = mixtime::yearmonth(600L))$trend, 1:12)
+  expect_equal(time_trend(x$t, origin = mixtime::yearmonth(600L), interval = tsibble::interval(x))[, "trend"], 1:12)
   expect_equal(
-    fbl_trend(x, knots = mixtime::yearmonth(605L), origin = x$t[1])[[2]],
+    time_trend(x$t, knots = mixtime::yearmonth(605L), origin = x$t[1], interval = tsibble::interval(x))[, 2],
     c(rep(0, 6), 1:6)
   )
   expect_error(
-    fbl_trend(x, origin = mixtime::date(as.Date("2020-01-01"))),
+    time_trend(x$t, origin = mixtime::date(as.Date("2020-01-01")), interval = tsibble::interval(x)),
     "same time resolution"
   )
 })
 
 test_that("trend() is proportional to elapsed time for irregular data", {
   x <- xreg_tsbl(c(1, 3, 4, 9), regular = FALSE)
-  expect_equal(fbl_trend(x, origin = 1)$trend, c(1, 3, 4, 9))
-  expect_equal(fbl_trend(x, knots = 4, origin = 1)[[2]], c(0, 0, 0, 5))
+  expect_equal(time_trend(x$t, origin = 1, interval = tsibble::interval(x))[, "trend"], c(1, 3, 4, 9))
+  expect_equal(time_trend(x$t, knots = 4, origin = 1, interval = tsibble::interval(x))[, 2], c(0, 0, 0, 5))
   
   x <- xreg_tsbl(as.Date("2020-01-01") + c(0, 2, 3, 8), regular = FALSE)
-  expect_equal(fbl_trend(x, origin = x$t[1])$trend, c(1, 3, 4, 9))
+  expect_equal(time_trend(x$t, origin = x$t[1], interval = tsibble::interval(x))[, "trend"], c(1, 3, 4, 9))
   
   # A single observation has no known interval
   x <- xreg_tsbl(as.Date("2020-01-01"))
-  expect_equal(fbl_trend(x, origin = x$t[1])$trend, 1)
+  expect_equal(unname(time_trend(x$t, origin = x$t[1], interval = tsibble::interval(x))[, "trend"]), 1)
 })
 
 test_that("trend() origin is set for each series and dataset", {

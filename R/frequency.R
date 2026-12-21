@@ -122,7 +122,7 @@ get_frequencies.numeric <- function(period, ...){
 }
 
 #' @rdname freq_tools
-#' @param data A tsibble
+#' @param data A tsibble, or its interval
 #' @param .auto The method used to automatically select the appropriate seasonal
 #' periods
 #' @export
@@ -156,7 +156,7 @@ get_frequencies.character <- function(period, data, ...){
 get_frequencies.Period <- function(period, data, ...){
   check_installed("lubridate")
   
-  interval <- tsibble::interval(data)
+  interval <- data_interval(data)
   granules <- interval_granules(interval)
   
   interval <- if(is.null(granules)) {
@@ -178,7 +178,7 @@ get_frequencies.Period <- function(period, data, ...){
   if(!all(mixtime::time_is_duration(period))) {
     abort("A mixtime `period` must be a duration, such as `mixtime::years(1L)`.")
   }
-  granules <- interval_granules(tsibble::interval(data))
+  granules <- interval_granules(data_interval(data))
   map_dbl(seq_along(period), function(i) {
     p <- period[i]
     unit <- mixtime::chronon_glb(p)

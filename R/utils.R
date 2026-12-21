@@ -92,7 +92,7 @@ mixtime_calendar_horizon <- function(.data, last, period){
     end
   }, error = function(e) NULL)
   if(is.null(end)) return(NULL)
-  n <- (as.double(end) - as.double(last)) / index_time_units(.data)
+  n <- (as.double(end) - as.double(last)) / index_time_units(.data[[index_var(.data)]], tsibble::interval(.data))
   # The remaining days, hours, etc. have a fixed length
   period@year <- period@month <- 0
   n <- n + get_frequencies(period, .data)

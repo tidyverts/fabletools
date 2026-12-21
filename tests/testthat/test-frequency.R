@@ -70,8 +70,8 @@ test_that("multi-year, numeric and irregular intervals", {
   expect_equal(get_frequencies("4 years", yr2), 2)
   expect_equal(NROW(make_future_data(yr2, "4 years")), 2)
   expect_equal(tsibble::new_data(yr2, 3)$t, c(2022, 2024, 2026))
-  expect_equal(fbl_trend(yr2, origin = 2000)$trend, 1:11)
-  expect_equal(as.integer(fbl_season(yr2, 2)[[1]]), rep_len(1:2, 11))
+  expect_equal(time_trend(yr2$t, origin = 2000, interval = tsibble::interval(yr2))[, "trend"], 1:11)
+  expect_equal(unname(time_season(yr2$t, 2, tsibble::interval(yr2))[, 1]), rep_len(0:1, 11))
   # Two-yearly data has half an observation per year
   expect_equal(
     common_periods(yr2),
@@ -83,7 +83,7 @@ test_that("multi-year, numeric and irregular intervals", {
     expect_equal(get_frequencies(NULL, half), c(none = 1))
     # Numeric steps have no length in time
     expect_equal(get_frequencies("1 year", half), Inf)
-    expect_equal(fbl_trend(half, origin = half$t[1])$trend, 1:11)
+    expect_equal(time_trend(half$t, origin = half$t[1], interval = tsibble::interval(half))[, "trend"], 1:11)
   }
   expect_equal(tsibble::new_data(freq_tsbl(seq(0, 5, by = 0.5)), 2)$t, c(5.5, 6))
 
@@ -93,7 +93,7 @@ test_that("multi-year, numeric and irregular intervals", {
   expect_equal(get_frequencies("1 year", irr), Inf)
   expect_null(calendar_horizon(irr, "1 year"))
   expect_error(make_future_data(irr, "1 year"), "irregular")
-  expect_equal(fbl_trend(irr)$trend, as.double(irr$t))
+  expect_equal(time_trend(irr$t, interval = tsibble::interval(irr))[, "trend"], as.double(irr$t))
 })
 
 test_that("common_periods() for mixtime indices", {
@@ -130,11 +130,14 @@ test_that("trend(), season() and fourier() match for mixtime and base indices", 
   compare_xregs <- function(base, mt, period) {
     x <- freq_tsbl(base)
     y <- freq_tsbl(mt)
-    expect_equal(fbl_trend(y, origin = mt[1]), fbl_trend(x, origin = base[1]))
-    expect_equal(fbl_season(y, period), fbl_season(x, period))
+    expect_equal(time_trend(y$t, origin = mt[1], interval = tsibble::interval(y)), time_trend(x$t, origin = base[1], interval = tsibble::interval(x)))
     expect_equal(
-      fbl_fourier(y, period, K = 2),
-      fbl_fourier(x, period, K = 2)
+      time_season(y$t, period, tsibble::interval(y)),
+      time_season(x$t, period, tsibble::interval(x))
+    )
+    expect_equal(
+      time_fourier(y$t, period, K = 2, tsibble::interval(y)),
+      time_fourier(x$t, period, K = 2, tsibble::interval(x))
     )
   }
   compare_xregs(d0 + 0:30, mixtime::date(d0 + 0:30), period = 7)
@@ -143,7 +146,7 @@ test_that("trend(), season() and fourier() match for mixtime and base indices", 
 
   # Trend counts interval steps from the origin
   x <- freq_tsbl(mt_15min(t0 + 900*(0:10)))
-  expect_equal(fbl_trend(x, origin = x$t[1])$trend, 1:11)
+  expect_equal(time_trend(x$t, origin = x$t[1], interval = tsibble::interval(x))[, "trend"], 1:11)
 })
 
 test_that("models and forecasts with a mixtime index", {

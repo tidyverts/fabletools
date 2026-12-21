@@ -52,7 +52,7 @@ observations, text such as \code{"1 year"}, a mixtime duration such as
 
 \item{...}{Other arguments to be passed on to methods}
 
-\item{data}{A tsibble}
+\item{data}{A tsibble, or its interval}
 
 \item{.auto}{The method used to automatically select the appropriate seasonal
 periods}
