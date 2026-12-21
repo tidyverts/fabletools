@@ -2,14 +2,23 @@
 % Please edit documentation in R/response.R
 \name{response}
 \alias{response}
+\alias{response.mbl_df}
 \title{Extract the response variable from a model}
 \usage{
 response(object, ...)
+
+\method{response}{mbl_df}(object, ..., .progress = NULL)
 }
 \arguments{
 \item{object}{The object containing response data}
 
 \item{...}{Additional parameters passed on to other methods}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 }
 \description{
 Returns a tsibble containing only the response variable used in the fitting

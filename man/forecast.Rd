@@ -10,7 +10,8 @@
   new_data = NULL,
   h = NULL,
   point_forecast = list(.mean = mean),
-  ...
+  ...,
+  .progress = NULL
 )
 
 \method{forecast}{mdl_ts}(
@@ -49,6 +50,12 @@ a distribution and return a vector. To compute forecast medians, you can use
 \code{list(.median = median)}.}
 
 \item{...}{Additional arguments for forecast model methods.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 
 \item{simulate}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Please use \code{\link[=simulate_analytical_iid]{simulate_analytical_iid()}} to wrap the model instead.}
 

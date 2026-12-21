@@ -11,8 +11,10 @@ response <- function(object, ...){
   UseMethod("response")
 }
 
+#' @rdname response
+#' @inheritParams model
 #' @export
-response.mbl_df <- mbl_df_method(response, ".response", unnest = "tsibble")
+response.mbl_df <- mbl_df_method(response, ".response", unnest = "tsibble", progress = "Getting responses")
 
 #' @export
 response.mdl_df <- mdl_df_method(response)

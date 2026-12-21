@@ -5,7 +5,7 @@
 \alias{components.mdl_ts}
 \title{Extract components from a fitted model}
 \usage{
-\method{components}{mbl_df}(object, ...)
+\method{components}{mbl_df}(object, ..., .progress = NULL)
 
 \method{components}{mdl_ts}(object, ...)
 }
@@ -13,6 +13,12 @@
 \item{object}{A mable.}
 
 \item{...}{Other arguments passed to methods.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 }
 \description{
 Allows you to extract elements of interest from the model which can be

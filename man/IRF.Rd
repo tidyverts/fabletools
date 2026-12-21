@@ -2,14 +2,25 @@
 % Please edit documentation in R/irf.R
 \name{IRF}
 \alias{IRF}
+\alias{IRF.mbl_df}
 \title{Compute Impulse Response Function (IRF)}
 \usage{
 IRF(x, ...)
+
+\method{IRF}{mbl_df}(x, new_data = NULL, ..., .progress = NULL)
 }
 \arguments{
 \item{x}{A fitted model object, such as from a VAR or ARIMA model. This model is used to compute the impulse response.}
 
 \item{...}{Additional arguments to be passed to lower-level functions.}
+
+\item{new_data}{A tsibble of future time points (and any \code{.impulse} values) to compute impulse responses for.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 }
 \description{
 This function calculates the impulse response function (IRF) of a time series model.

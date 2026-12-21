@@ -19,8 +19,9 @@
 #'   interpolate(olympic_running)
 #' 
 #' @rdname interpolate
+#' @inheritParams model
 #' @export
-interpolate.mbl_df <- function(object, new_data, ...){
+interpolate.mbl_df <- function(object, new_data, ..., .progress = NULL){
   mdls <- mable_vars(object)
   if(length(mdls) > 1 || (is_mdl_df(object[[mdls]]) && !is_composite(object[[mdls]]))){
 abort("Interpolation can only be done using one model. 
@@ -32,6 +33,7 @@ Please use select() to choose the model to interpolate with.")
   dispatch_mbl_df(
     object, ..., .f = interpolate, .new_data = new_data,
     .values_to = ".interpolated", .reserved = NULL,
+    .progress = .progress, .progress_name = "Interpolating",
     .unnest = function(x, col, key) {
       x[[".model"]] <- NULL
       unnest_tsbl(x, col, parent_key = setdiff(key, ".model"))

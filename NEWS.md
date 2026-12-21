@@ -152,11 +152,20 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 * Parallel processing now uses mirai: after starting workers with
   `mirai::daemons()`, models are estimated in parallel by `model()`, as are
   the other computations on the models of a mable (such as `forecast()`,
-  `generate()`, `fitted()` and `residuals()`). Warnings, messages, errors and
-  progress (with progressr) from the workers are relayed, and random results
+  `generate()`, `fitted()` and `residuals()`). Warnings, messages and errors
+  from the workers are relayed, and random results
   are reproducible from `set.seed()` whatever the number of workers. The
   compute profile and the number of models in each parallel task can be set
   with the `fabletools.compute` and `fabletools.chunk_size` options.
+* Progress bars from cli (as used by mirai) are now shown in interactive
+  sessions when estimating models with `model()`, and for the other
+  computations on the models of a mable (such as `forecast()`, `generate()`,
+  `fitted()` and `residuals()`), that take more than a few seconds. These
+  functions gain a `.progress` argument to show or hide (or name) the progress
+  bar of a call, as in purrr, and progress bars are configured with cli's options. Wrapping code with
+  `progressr::with_progress()` is no longer needed, and progressr is now only
+  suggested: it reports progress for the deprecated future backend, or for
+  all progress bars with `options(cli.progress_handlers = "progressr")`.
 * Fewer data are sent to parallel workers, as the function applied to each
   model no longer carries all of the models (or data) with it.
 

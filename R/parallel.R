@@ -13,7 +13,9 @@
 # daemons, so these are handled here: seeds are made in the host for each
 # element from the user's `set.seed()`, conditions are captured in the worker
 # and re-signalled in the host, and progress is reported by the host as
-# results are collected.
+# results are collected (with a cli progress bar, as `mirai::mirai_map()` does).
+# Progress from future workers can only be relayed by progressr, so it is
+# reported with progressr (if installed) for the future backend.
 
 # Which backend parallel code in fabletools uses.
 parallel_backend <- function() {
@@ -36,26 +38,65 @@ use_future <- function() {
   isNamespaceLoaded("future") && !inherits(future::plan(), "sequential")
 }
 
-# Apply `.f` to each element of `...` (as `mapply(SIMPLIFY = FALSE)`), in
-# parallel when a backend is set up. `.progress` is a progressr progressor to
-# signal for each element (one is made if not given). `.seed` gives each element
-# its own reproducible RNG stream when computed in parallel.
-par_mapply <- function(.f, ..., MoreArgs = list(), .progress = NULL, .seed = TRUE) {
-  args <- list(...)
-  n <- length(args[[1L]])
-  p <- .progress %||% progressr::progressor(n)
-  switch(
-    parallel_backend(),
-    mirai = par_mapply_mirai(.f, args, MoreArgs, p, .seed),
-    future = par_mapply_future(.f, args, MoreArgs, p, .seed),
-    exec(mapply, FUN = par_with_progress(.f, p), !!!args,
-         MoreArgs = MoreArgs, SIMPLIFY = FALSE)
-  )
+# The progress bar reported to by `par_mapply()`: its cli id, `FALSE` when no
+# progress is reported, or `NULL` when none has been started. `total` and `used`
+# count the elements the bar covers and those claimed by `par_mapply()` calls.
+progress_state <- new_environment(list(bar = NULL, total = 0L, used = 0L))
+
+# Start a progress bar named `name` for the `par_mapply()` calls made until
+# `frame` exits, unless one has already been started (such as by a computation
+# of a mable that this is nested in). `progress` is the `.progress` argument of
+# the user-facing function: a logical or the name of the bar, shown in
+# interactive sessions if `NULL`. How the bar is shown is configured with cli's
+# options.
+local_progress <- function(progress, total, name = NULL, frame = caller_env()) {
+  if (!is.null(progress_state$bar)) return(invisible())
+  progress <- progress %||% is_interactive()
+  if (!(is_bool(progress) || is_string(progress))) {
+    abort("`.progress` must be `TRUE`, `FALSE` or a string.", call = frame)
+  }
+  bar <- if (!isFALSE(progress)) {
+    if (is_string(progress)) name <- progress
+    cli::cli_progress_bar(name = name, total = total, auto_terminate = FALSE, .envir = frame)
+  } else {
+    FALSE
+  }
+  local_bindings(bar = bar, total = total, used = 0L, .env = progress_state, .frame = frame)
 }
 
-# Signal progress after each call of `.f`. This is created in its own frame so
-# that the function sent to future workers only carries `.f` and `p`, rather
-# than the frame of its caller (which holds all of the data or models).
+# Apply `.f` to each element of `...` (as `mapply(SIMPLIFY = FALSE)`), in
+# parallel when a backend is set up. `.seed` gives each element its own
+# reproducible RNG stream when computed in parallel.
+par_mapply <- function(.f, ..., MoreArgs = list(), .seed = TRUE) {
+  args <- list(...)
+  n <- length(args[[1L]])
+  backend <- parallel_backend()
+  if (backend == "future") {
+    return(par_mapply_future(.f, args, MoreArgs, .seed))
+  }
+  local_progress(NULL, n)
+  bar <- progress_state$bar
+  if (!isFALSE(bar)) {
+    progress_state$used <- progress_state$used + n
+    if (progress_state$used > progress_state$total) {
+      progress_state$total <- progress_state$used
+      cli::cli_progress_update(inc = 0, total = progress_state$total, id = bar)
+    }
+  }
+  # Calls nested in `.f` report no progress of their own.
+  local_bindings(bar = FALSE, .env = progress_state)
+  if (backend == "mirai") {
+    return(par_mapply_mirai(.f, args, MoreArgs, bar, .seed))
+  }
+  if (!isFALSE(bar)) {
+    .f <- par_with_progress(.f, function() cli::cli_progress_update(id = bar))
+  }
+  exec(mapply, FUN = .f, !!!args, MoreArgs = MoreArgs, SIMPLIFY = FALSE)
+}
+
+# Call `p()` after each call of `.f`. This is created in its own frame so that
+# the function sent to future workers only carries `.f` and `p`, rather than
+# the frame of its caller (which holds all of the data or models).
 par_with_progress <- function(.f, p) {
   force(.f)
   force(p)
@@ -65,7 +106,7 @@ par_with_progress <- function(.f, p) {
   }
 }
 
-par_mapply_future <- function(.f, args, MoreArgs, p, .seed) {
+par_mapply_future <- function(.f, args, MoreArgs, .seed) {
   check_installed("future.apply")
   lifecycle::deprecate_soft(
     "1.0.0", I("Parallel processing with `future::plan()`"),
@@ -75,9 +116,13 @@ par_mapply_future <- function(.f, args, MoreArgs, p, .seed) {
     ),
     user_env = global_env()
   )
+  # Progress is signalled from the workers, which only progressr can relay.
+  if (is_installed("progressr")) {
+    .f <- par_with_progress(.f, progressr::progressor(length(args[[1L]])))
+  }
   exec(
     future.apply::future_mapply,
-    FUN = par_with_progress(.f, p),
+    FUN = .f,
     !!!args,
     MoreArgs = MoreArgs,
     SIMPLIFY = FALSE,
@@ -86,7 +131,7 @@ par_mapply_future <- function(.f, args, MoreArgs, p, .seed) {
   )
 }
 
-par_mapply_mirai <- function(.f, args, MoreArgs, p, .seed) {
+par_mapply_mirai <- function(.f, args, MoreArgs, bar, .seed) {
   n <- length(args[[1L]])
   out <- vector("list", n)
   if (n == 0L) return(out)
@@ -118,7 +163,7 @@ par_mapply_mirai <- function(.f, args, MoreArgs, p, .seed) {
       if (!is.null(r$error)) stop(r$error)
     }
     out[idx[[k]]] <- lapply(res, `[[`, "value")
-    p(amount = length(idx[[k]]))
+    if (!isFALSE(bar)) cli::cli_progress_update(inc = length(idx[[k]]), id = bar)
     todo <- todo[todo != k]
   }
   on.exit()

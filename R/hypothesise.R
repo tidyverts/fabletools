@@ -16,8 +16,9 @@
 #' 
 #' @rdname hypothesize.mbl_df
 #' @importFrom generics hypothesize
+#' @inheritParams model
 #' @export
-hypothesize.mbl_df <- mbl_df_method(hypothesize, ".hypothesis")
+hypothesize.mbl_df <- mbl_df_method(hypothesize, ".hypothesis", progress = "Testing hypotheses")
 
 #' @export
 hypothesize.mdl_df <- mdl_df_method(hypothesize)

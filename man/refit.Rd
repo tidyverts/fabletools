@@ -5,7 +5,7 @@
 \alias{refit.mdl_ts}
 \title{Refit a mable to a new dataset}
 \usage{
-\method{refit}{mbl_df}(object, new_data, ...)
+\method{refit}{mbl_df}(object, new_data, ..., .progress = NULL)
 
 \method{refit}{mdl_ts}(object, new_data, ...)
 }
@@ -15,6 +15,12 @@
 \item{new_data}{A tsibble dataset used to refit the model.}
 
 \item{...}{Additional optional arguments for refit methods.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 }
 \description{
 Applies a fitted model to a new dataset. For most methods this can be done

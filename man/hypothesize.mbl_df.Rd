@@ -5,7 +5,7 @@
 \alias{hypothesize.mdl_ts}
 \title{Run a hypothesis test from a mable}
 \usage{
-\method{hypothesize}{mbl_df}(x, ...)
+\method{hypothesize}{mbl_df}(x, ..., .progress = NULL)
 
 \method{hypothesize}{mdl_ts}(x, tests = list(), ...)
 }
@@ -13,6 +13,12 @@
 \item{x}{A mable.}
 
 \item{...}{Arguments for model methods.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 
 \item{tests}{a list of test functions to perform on the model}
 }

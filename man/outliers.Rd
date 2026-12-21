@@ -8,7 +8,7 @@
 \usage{
 outliers(object, ...)
 
-\method{outliers}{mbl_df}(object, ...)
+\method{outliers}{mbl_df}(object, ..., .progress = NULL)
 
 \method{outliers}{mdl_ts}(object, ...)
 }
@@ -16,6 +16,12 @@ outliers(object, ...)
 \item{object}{An object which can identify outliers.}
 
 \item{...}{Arguments for further methods.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 }
 \description{
 Return a table of outlying observations using a fitted model.

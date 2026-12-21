@@ -5,7 +5,15 @@
 \alias{generate.mdl_ts}
 \title{Generate responses from a mable}
 \usage{
-\method{generate}{mbl_df}(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...)
+\method{generate}{mbl_df}(
+  x,
+  new_data = NULL,
+  h = NULL,
+  times = 1,
+  seed = NULL,
+  ...,
+  .progress = NULL
+)
 
 \method{generate}{mdl_ts}(
   x,
@@ -36,6 +44,12 @@ period after the end of the data.}
 \item{seed}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Call \code{\link[=set.seed]{set.seed()}} before \code{generate()} instead.}
 
 \item{...}{Additional arguments for individual simulation methods.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 
 \item{bootstrap}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Please use \code{\link[=simulate_bootstrap_iid]{simulate_bootstrap_iid()}} or \code{\link[=simulate_bootstrap_block]{simulate_bootstrap_block()}} to wrap the model instead.}
 

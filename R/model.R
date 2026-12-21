@@ -21,6 +21,11 @@ model <- function(.data, ...){
 #' @rdname model
 #' 
 #' @param .safely If a model encounters an error, rather than aborting the process a [NULL model][null_model()] will be returned instead. This allows for an error to occur when computing many models, without losing the results of the successful models.
+#' @param .progress Whether to show a progress bar (`TRUE` or `FALSE`), or a
+#' string to show a progress bar with that name. By default, progress bars are
+#' only shown in interactive sessions (see [rlang::is_interactive()]). How
+#' progress bars are shown is configured with cli's options (see
+#' [cli::cli-config]).
 #' 
 #' @section Parallel:
 #' 
@@ -61,9 +66,25 @@ model <- function(.data, ...){
 #' 
 #' @section Progress:
 #' 
-#' Progress on model estimation can be obtained by wrapping the code with 
-#' `progressr::with_progress()`. Further customisation on how progress is 
-#' reported can be controlled using the `progressr` package.
+#' In interactive sessions, a progress bar from the
+#' [cli](https://cli.r-lib.org) package is shown while models are estimated if
+#' this takes more than a few seconds. The same applies to other computations
+#' on the models of a mable, such as [forecast()], [generate()], [fitted()] and
+#' [residuals()]. Progress bars are not shown in non-interactive sessions (such
+#' as when rendering documents or running scripts) unless requested.
+#' 
+#' The `.progress` argument shows or hides the progress bar of a single call,
+#' and can give it a name.
+#' How progress bars are shown is configured with cli's options (see
+#' [cli::cli-config]). For example, `options(cli.progress_show_after = 10)`
+#' only shows progress bars after 10 seconds (`Inf` hides them),
+#' `options(cli.progress_clear = FALSE)` keeps them once finished, and
+#' `options(cli.progress_handlers = "progressr")` reports progress with the
+#' [progressr](https://cran.r-project.org/package=progressr) package instead.
+#' 
+#' With the deprecated future backend, progress is instead reported with the
+#' progressr package (if installed), by wrapping the code with
+#' `progressr::with_progress()`.
 #' 
 #' @examplesIf requireNamespace("fable", quietly = TRUE) && requireNamespace("tsibbledata", quietly = TRUE)
 #' library(fable)
@@ -76,7 +97,6 @@ model <- function(.data, ...){
 #' # Training a seasonal naive and ETS(A,A,A) model to the monthly 
 #' # "Food retailing" turnover for selected Australian states.
 #' library(dplyr)
-#' progressr::with_progress(
 #' aus_retail %>% 
 #'   filter(
 #'     Industry == "Food retailing",
@@ -86,10 +106,9 @@ model <- function(.data, ...){
 #'     snaive = SNAIVE(Turnover),
 #'     ets = ETS(log(Turnover) ~ error("A") + trend("A") + season("A")),
 #'   )
-#' )
 #' 
 #' @export
-model.tbl_ts <- function(.data, ..., .safely = TRUE){
+model.tbl_ts <- function(.data, ..., .safely = TRUE, .progress = NULL){
   nm <- map(enexprs(...), expr_text)
   models <- dots_list(...)
   
@@ -107,8 +126,7 @@ Check that specified model(s) are model definitions.", nm[which(!is_mdl)[1]]))
   
   num_key <- n_keys(.data)
   num_mdl <- length(models)
-  num_est <- num_mdl * num_key
-  p <- progressr::progressor(num_est)
+  local_progress(.progress, num_mdl * num_key, "Estimating models")
   
   kv <- key_vars(.data)
   
@@ -139,8 +157,7 @@ Check that specified model(s) are model definitions.", nm[which(!is_mdl)[1]]))
     estimate_series,
     rep(lst_data, num_mdl),
     rep(models, each = num_key),
-    MoreArgs = list(.safely = .safely),
-    .progress = p
+    MoreArgs = list(.safely = .safely)
   )
   mdl_id <- factor(rep(seq_len(num_mdl), each = num_key), levels = seq_len(num_mdl))
   fits <- unname(split(fits, mdl_id))

@@ -5,7 +5,7 @@
 \alias{residuals.mdl_ts}
 \title{Extract residuals values from models}
 \usage{
-\method{residuals}{mbl_df}(object, ...)
+\method{residuals}{mbl_df}(object, ..., .progress = NULL)
 
 \method{residuals}{mdl_ts}(object, type = "innovation", ...)
 }
@@ -13,6 +13,12 @@
 \item{object}{A mable or time series model.}
 
 \item{...}{Other arguments passed to the model method for \code{residuals()}}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 
 \item{type}{The type of residuals to compute. If \code{type="response"}, residuals on the back-transformed data will be computed.}
 }

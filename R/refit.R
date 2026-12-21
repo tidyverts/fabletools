@@ -19,8 +19,9 @@
 #'   report(reinitialise = TRUE)
 #' 
 #' @rdname refit
+#' @inheritParams model
 #' @export
-refit.mbl_df <- mbl_df_method(refit, new_data = "required", modify = TRUE)
+refit.mbl_df <- mbl_df_method(refit, new_data = "required", modify = TRUE, progress = "Refitting models")
 
 #' @export
 refit.mdl_df <- mdl_df_method(refit, modify = TRUE)

@@ -63,21 +63,27 @@ new_data_formal <- function(new_data = c("none", "optional", "required")) {
 #' to the rows of the mable and passed to each model.
 #' @param modify If `TRUE`, the generic modifies the models and the method
 #' returns the mable with its models replaced.
+#' @param progress The name of the method's progress bar.
 #'
 #' @noRd
 mbl_df_method <- function(generic, values_to = ".result", unnest = c("tbl", "tsibble"),
                           new_data = c("none", "optional", "required"),
-                          modify = FALSE) {
+                          modify = FALSE, progress = NULL) {
+  generic <- ensym(generic)
   new_data <- arg_match(new_data)
   if (!is.function(unnest)) unnest <- arg_match(unnest)
   opts <- if (!modify) list(.values_to = values_to, .unnest = unnest)
-  new_dispatch_method(
-    ensym(generic),
+  fn <- new_dispatch_method(
+    generic,
     if (modify) quote(dispatch_mbl_df_modify) else quote(dispatch_mbl_df),
     !!!opts,
     .new_data = if (new_data != "none") quote(new_data),
+    .progress = quote(.progress),
+    .progress_name = progress,
     .formals = new_data_formal(new_data)
   )
+  formals(fn) <- c(formals(fn), list(.progress = NULL))
+  fn
 }
 
 mdl_df_method <- function(generic, modify = FALSE) {
@@ -99,6 +105,9 @@ mdl_lst_method <- function(generic, new_data = FALSE, modify = FALSE) {
 # Apply `.f` to each model column of a mable, returning the results in long form
 # with a `.model` column.
 #
+# `.progress` is the method's `.progress` argument, and `.progress_name` the
+# default name of its progress bar.
+#
 # `.new_data` is bound to the rows of the mable, and a mable which already has
 # a `new_data` column (from `bind_new_data()`) is used as is. `.unnest` is
 # either `"tbl"`, `"tsibble"`, or a function of the pivoted results, the name
@@ -108,7 +117,8 @@ mdl_lst_method <- function(generic, new_data = FALSE, modify = FALSE) {
 # is kept alongside the results for an `.unnest` function.
 dispatch_mbl_df <- function(x, ..., .f, .values_to = ".result",
                             .unnest = c("tbl", "tsibble"), .new_data = NULL,
-                            .reserved = ".model", .keep_new_data = FALSE) {
+                            .reserved = ".model", .keep_new_data = FALSE,
+                            .progress = NULL, .progress_name = NULL) {
   if (NROW(x) == 0) {
     return(dispatch_mbl_df_empty(
       x, ..., .f = .f, .values_to = .values_to, .unnest = .unnest,
@@ -120,6 +130,7 @@ dispatch_mbl_df <- function(x, ..., .f, .values_to = ".result",
     x <- bind_new_data(x, .new_data)
   }
   mdls <- mable_vars(x)
+  local_progress(.progress, NROW(x) * length(mdls), .progress_name)
   kv <- c(key_vars(x), ".model")
   ptype <- mable_ptype(x)
   x <- as_tibble(x)
@@ -195,11 +206,13 @@ fill_null_models <- function(x, ptype) {
 }
 
 # Apply `.f` to each model column of a mable, replacing them with the results.
-dispatch_mbl_df_modify <- function(x, ..., .f, .new_data = NULL) {
+dispatch_mbl_df_modify <- function(x, ..., .f, .new_data = NULL,
+                                   .progress = NULL, .progress_name = NULL) {
   if (!is.null(.new_data)) {
     x <- bind_new_data(x, .new_data)
   }
   mdls <- mable_vars(x)
+  local_progress(.progress, NROW(x) * length(mdls), .progress_name)
   new_data <- x[["new_data"]]
   x[["new_data"]] <- NULL
   dplyr::dplyr_col_modify(

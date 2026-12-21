@@ -7,7 +7,7 @@
 \usage{
 stream(object, ...)
 
-\method{stream}{mbl_df}(object, new_data, ...)
+\method{stream}{mbl_df}(object, new_data, ..., .progress = NULL)
 }
 \arguments{
 \item{object}{An object (such as a model) which can be extended with additional data.}
@@ -15,6 +15,12 @@ stream(object, ...)
 \item{...}{Additional arguments passed on to stream methods.}
 
 \item{new_data}{A dataset of the same structure as was used to fit the model.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 }
 \description{
 Extend the length of data used to fit a model and update the parameters to

@@ -6,7 +6,7 @@
 \alias{glance.mdl_ts}
 \title{Glance a mable}
 \usage{
-\method{glance}{mbl_df}(x, ...)
+\method{glance}{mbl_df}(x, ..., .progress = NULL)
 
 \method{glance}{mdl_lst}(x, ...)
 
@@ -16,6 +16,12 @@
 \item{x}{A mable.}
 
 \item{...}{Arguments for model methods.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 }
 \description{
 Uses the models within a mable to produce a one row summary of their fits.

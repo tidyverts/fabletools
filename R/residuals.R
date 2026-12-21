@@ -7,10 +7,12 @@
 #' @param ... Other arguments passed to the model method for `residuals()`
 #' 
 #' @importFrom stats residuals
+#' @inheritParams model
 #' @export
-residuals.mbl_df <- function(object, ...) {
+residuals.mbl_df <- function(object, ..., .progress = NULL) {
   combine_fitted_warnings(dispatch_mbl_df(
-    object, ..., .f = residuals, .values_to = ".resid", .unnest = "tsibble"
+    object, ..., .f = residuals, .values_to = ".resid", .unnest = "tsibble",
+    .progress = .progress, .progress_name = "Residuals"
   ))
 }
 

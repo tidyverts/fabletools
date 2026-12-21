@@ -6,7 +6,7 @@
 \alias{fitted.mdl_ts}
 \title{Extract fitted values from models}
 \usage{
-\method{fitted}{mbl_df}(object, point_fitted = list(.fitted = mean), ...)
+\method{fitted}{mbl_df}(object, point_fitted = list(.fitted = mean), ..., .progress = NULL)
 
 \method{fitted}{mdl_ts}(object, h = 1, point_fitted = list(.fitted = mean), ...)
 }
@@ -18,6 +18,12 @@ distributions, as a named list of functions (like \code{point_forecast} of
 \code{\link[=forecast]{forecast()}}).}
 
 \item{...}{Other arguments passed to the model method for \code{fitted()}}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 
 \item{h}{The number of steps ahead that these fitted values are computed from.}
 }

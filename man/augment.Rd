@@ -6,7 +6,7 @@
 \alias{augment.mdl_ts}
 \title{Augment a mable}
 \usage{
-\method{augment}{mbl_df}(x, ...)
+\method{augment}{mbl_df}(x, ..., .progress = NULL)
 
 \method{augment}{mdl_lst}(x, ...)
 
@@ -16,6 +16,12 @@
 \item{x}{A mable.}
 
 \item{...}{Arguments for model methods.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 
 \item{type}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#defunct}{\figure{lifecycle-defunct.svg}{options: alt='[Defunct]'}}}{\strong{[Defunct]}} Response residuals are in \code{.resid} and innovation residuals are in \code{.innov}.}
 }

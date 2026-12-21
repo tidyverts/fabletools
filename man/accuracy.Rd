@@ -7,7 +7,7 @@
 \alias{accuracy.fbl_df}
 \title{Evaluate accuracy of a forecast or model}
 \usage{
-\method{accuracy}{mbl_df}(object, measures = point_accuracy_measures, ...)
+\method{accuracy}{mbl_df}(object, measures = point_accuracy_measures, ..., .progress = NULL)
 
 \method{accuracy}{mdl_lst}(object, ...)
 
@@ -21,6 +21,12 @@
 \item{measures}{A list of accuracy measure functions to compute (such as \code{\link{point_accuracy_measures}}, \code{\link{interval_accuracy_measures}}, or \code{\link{distribution_accuracy_measures}})}
 
 \item{...}{Additional arguments to be passed to measures that use it.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 
 \item{data}{A dataset containing the complete model dataset (both training and test data). The training portion of the data will be used in the computation of some accuracy measures, and the test data is used to compute the forecast errors.}
 

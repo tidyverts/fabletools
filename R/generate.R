@@ -32,8 +32,10 @@
 #' UKLungDeaths %>% 
 #'   model(lm = TSLM(mdeaths ~ fourier("year", K = 4) + fdeaths)) %>% 
 #'   generate(UKLungDeaths, times = 5)
+#' @inheritParams model
 #' @export
-generate.mbl_df <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...){
+generate.mbl_df <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL, ...,
+                            .progress = NULL){
   h <- check_horizon(new_data, h)
   # A `.rep` column is allowed in `new_data`, where it identifies replications.
   check_reserved_names(x, new_data, key = c(".model", ".rep"), data = ".model")
@@ -49,7 +51,8 @@ generate.mbl_df <- function(x, new_data = NULL, h = NULL, times = 1, seed = NULL
   dots[c("bootstrap", "bootstrap_block_size")] <- NULL
   inject(dispatch_mbl_df(
     x, h = h, times = times, seed = seed, !!!dots,
-    .f = generate, .new_data = new_data, .values_to = ".sim", .unnest = "tsibble"
+    .f = generate, .new_data = new_data, .values_to = ".sim", .unnest = "tsibble",
+    .progress = .progress, .progress_name = "Simulating paths"
   ))
 }
 

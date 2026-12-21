@@ -10,12 +10,14 @@ report <- function(object, ...){
   UseMethod("report")
 }
 
+#' @rdname report
+#' @inheritParams model
 #' @export
-report.mbl_df <- function(object, ...){
+report.mbl_df <- function(object, ..., .progress = NULL){
   mdls <- mable_model_cols(object)
   if(NROW(object) != 1 || length(mdls) != 1){
     warning("Model reporting is only supported for individual models, so a glance will be shown. To see the report for a specific model, use `select()` and `filter()` to identify a single model.")
-    return(glance(object))
+    return(glance(object, .progress = .progress))
   }
   else{
     report(col_row_model(mdls[[1]], 1L), ...)

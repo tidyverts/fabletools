@@ -29,8 +29,10 @@
 #'   hilo(level = 95)
 #' 
 #' @importFrom stats fitted
+#' @inheritParams model
 #' @export
-fitted.mbl_df <- function(object, point_fitted = list(.fitted = mean), ...){
+fitted.mbl_df <- function(object, point_fitted = list(.fitted = mean), ...,
+                          .progress = NULL){
   response <- unname(response_vars(object))
   # The point fitted values are computed from the distributions here, as they
   # are for forecasts.
@@ -38,7 +40,8 @@ fitted.mbl_df <- function(object, point_fitted = list(.fitted = mean), ...){
     object, point_fitted = list(), ..., .f = fitted, .values_to = ".fits",
     .unnest = function(x, col, key) {
       unnest_fable(x, col, key, response, point_fitted)
-    }
+    },
+    .progress = .progress, .progress_name = "Fitted values"
   ))
 }
 

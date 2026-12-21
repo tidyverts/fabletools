@@ -501,15 +501,18 @@ skill_score <- function(measure) {
 #'   )
 #' 
 #' @rdname accuracy
+#' @inheritParams model
 #' @export
-accuracy.mbl_df <- function(object, measures = point_accuracy_measures, ...){
+accuracy.mbl_df <- function(object, measures = point_accuracy_measures, ...,
+                            .progress = NULL){
   if(is_tsibble(measures)){
     abort("The `measures` argument must contain a list of accuracy measures.
 Hint: A tsibble of future values is only required when computing accuracy of a fable. To compute forecast accuracy, you'll need to compute the forecasts first.")
   }
 
   combine_fitted_warnings(
-    dispatch_mbl_df(object, measures = measures, ..., .f = accuracy, .values_to = ".acc")
+    dispatch_mbl_df(object, measures = measures, ..., .f = accuracy, .values_to = ".acc",
+                    .progress = .progress, .progress_name = "Evaluating accuracy")
   )
 }
 

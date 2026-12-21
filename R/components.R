@@ -22,13 +22,15 @@
 #'   components()
 #' 
 #' @rdname components
+#' @inheritParams model
 #' @export
-components.mbl_df <- function(object, ...){
+components.mbl_df <- function(object, ..., .progress = NULL){
   if(NROW(object) == 0) {
     abort("Can't compute components for a mable without any models, as the structure of the decomposition depends on the models.")
   }
   dispatch_mbl_df(object, ..., .f = components, .values_to = ".cmp",
-                  .unnest = unnest_dable)
+                  .unnest = unnest_dable, .progress = .progress,
+                  .progress_name = "Decomposing")
 }
 
 #' @export

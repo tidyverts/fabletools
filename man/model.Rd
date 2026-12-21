@@ -7,7 +7,7 @@
 \usage{
 model(.data, ...)
 
-\method{model}{tbl_ts}(.data, ..., .safely = TRUE)
+\method{model}{tbl_ts}(.data, ..., .safely = TRUE, .progress = NULL)
 }
 \arguments{
 \item{.data}{A data structure suitable for the models (such as a \code{tsibble})}
@@ -16,6 +16,12 @@ model(.data, ...)
 same response variable.}
 
 \item{.safely}{If a model encounters an error, rather than aborting the process a \link[=null_model]{NULL model} will be returned instead. This allows for an error to occur when computing many models, without losing the results of the successful models.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 }
 \description{
 Trains specified model definition(s) to a dataset. This function will
@@ -69,9 +75,25 @@ model.
 \section{Progress}{
 
 
-Progress on model estimation can be obtained by wrapping the code with
-\code{progressr::with_progress()}. Further customisation on how progress is
-reported can be controlled using the \code{progressr} package.
+In interactive sessions, a progress bar from the
+\href{https://cli.r-lib.org}{cli} package is shown while models are estimated if
+this takes more than a few seconds. The same applies to other computations
+on the models of a mable, such as \code{\link[=forecast]{forecast()}}, \code{\link[=generate]{generate()}}, \code{\link[=fitted]{fitted()}} and
+\code{\link[=residuals]{residuals()}}. Progress bars are not shown in non-interactive sessions (such
+as when rendering documents or running scripts) unless requested.
+
+The \code{.progress} argument shows or hides the progress bar of a single call,
+and can give it a name.
+How progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}). For example, \code{options(cli.progress_show_after = 10)}
+only shows progress bars after 10 seconds (\code{Inf} hides them),
+\code{options(cli.progress_clear = FALSE)} keeps them once finished, and
+\code{options(cli.progress_handlers = "progressr")} reports progress with the
+\href{https://cran.r-project.org/package=progressr}{progressr} package instead.
+
+With the deprecated future backend, progress is instead reported with the
+progressr package (if installed), by wrapping the code with
+\code{progressr::with_progress()}.
 }
 
 \examples{
@@ -86,7 +108,6 @@ aus_production \%>\%
 # Training a seasonal naive and ETS(A,A,A) model to the monthly 
 # "Food retailing" turnover for selected Australian states.
 library(dplyr)
-progressr::with_progress(
 aus_retail \%>\% 
   filter(
     Industry == "Food retailing",
@@ -96,6 +117,5 @@ aus_retail \%>\%
     snaive = SNAIVE(Turnover),
     ets = ETS(log(Turnover) ~ error("A") + trend("A") + season("A")),
   )
-)
 \dontshow{\}) # examplesIf}
 }

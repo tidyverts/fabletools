@@ -108,9 +108,11 @@
 #'   autoplot(aus_economy)
 #' 
 #' @rdname forecast
+#' @inheritParams model
 #' @export
 forecast.mbl_df <- function(object, new_data = NULL, h = NULL, 
-                            point_forecast = list(.mean = mean), ...){
+                            point_forecast = list(.mean = mean), ...,
+                            .progress = NULL){
   new_data <- fable_new_data(new_data)
   h <- check_horizon(new_data, h)
   check_reserved_names(object, new_data, key = ".model")
@@ -177,7 +179,7 @@ forecast.mbl_df <- function(object, new_data = NULL, h = NULL,
       x[["new_data"]] <- NULL
       unnest_fable(x, col, key, response, point_forecast)
     },
-    .new_data = new_data
+    .new_data = new_data, .progress = .progress, .progress_name = "Forecasting"
   )))
 }
 

@@ -15,8 +15,9 @@ stream <- function(object, ...){
 #' @param new_data A dataset of the same structure as was used to fit the model.
 #' 
 #' @rdname stream
+#' @inheritParams model
 #' @export
-stream.mbl_df <- mbl_df_method(stream, new_data = "required", modify = TRUE)
+stream.mbl_df <- mbl_df_method(stream, new_data = "required", modify = TRUE, progress = "Streaming data")
 
 #' @export
 stream.mdl_df <- mdl_df_method(stream, modify = TRUE)

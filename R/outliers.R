@@ -34,8 +34,9 @@ outliers <- function(object, ...){
 }
 
 #' @rdname outliers
+#' @inheritParams model
 #' @export
-outliers.mbl_df <- mbl_df_method(outliers, ".outliers", unnest = "tsibble")
+outliers.mbl_df <- mbl_df_method(outliers, ".outliers", unnest = "tsibble", progress = "Finding outliers")
 
 #' @export
 outliers.mdl_df <- mdl_df_method(outliers)

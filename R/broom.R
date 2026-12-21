@@ -18,8 +18,9 @@
 #'   augment()
 #' 
 #' @rdname augment
+#' @inheritParams model
 #' @export
-augment.mbl_df <- mbl_df_method(augment, ".aug", unnest = "tsibble")
+augment.mbl_df <- mbl_df_method(augment, ".aug", unnest = "tsibble", progress = "Augmenting")
 
 #' @export
 augment.mdl_df <- mdl_df_method(augment)
@@ -90,8 +91,9 @@ augment.mdl_ts <- function(x, type = NULL, ...){
 #'   model(lm = TSLM(log(Time) ~ trend())) %>% 
 #'   glance()
 #' @rdname glance
+#' @inheritParams model
 #' @export
-glance.mbl_df <- mbl_df_method(glance, ".glanced")
+glance.mbl_df <- mbl_df_method(glance, ".glanced", progress = "Summarising models")
 
 #' @export
 glance.mdl_df <- mdl_df_method(glance)
@@ -125,13 +127,14 @@ glance.mdl_ts <- function(x, ...){
 #'   tidy()
 #' 
 #' @rdname tidy
+#' @inheritParams model
 #' @export
-tidy.mbl_df <- mbl_df_method(tidy, ".tidied")
+tidy.mbl_df <- mbl_df_method(tidy, ".tidied", progress = "Tidying models")
 
 #' @rdname tidy
 #' @export
-coef.mbl_df <- function(object, ...){
-  tidy(object, ...)
+coef.mbl_df <- function(object, ..., .progress = NULL){
+  tidy(object, ..., .progress = .progress)
 }
 # The coefficients of a model data frame are those of each of its models,
 # including the models of composites (such as the components of a

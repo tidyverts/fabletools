@@ -5,7 +5,7 @@
 \alias{interpolate.mdl_ts}
 \title{Interpolate missing values}
 \usage{
-\method{interpolate}{mbl_df}(object, new_data, ...)
+\method{interpolate}{mbl_df}(object, new_data, ..., .progress = NULL)
 
 \method{interpolate}{mdl_ts}(object, new_data, ...)
 }
@@ -15,6 +15,12 @@
 \item{new_data}{A dataset with the same structure as the data used to fit the model.}
 
 \item{...}{Other arguments passed to interpolate methods.}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 }
 \description{
 Uses a fitted model to interpolate missing values from a dataset.

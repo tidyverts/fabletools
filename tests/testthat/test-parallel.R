@@ -78,13 +78,71 @@ test_that("errors from workers are rethrown unchanged", {
   expect_error(par_mapply(f, 1:4), class = "fbl_test_error")
 })
 
-test_that("progress is signalled for every element", {
+test_that("one progress bar covers every element", {
+  withr::local_options(
+    cli.progress_handlers_only = "logger",
+    cli.progress_show_after = 0
+  )
+  f <- function(.f) {
+    local_progress(TRUE, 20, "test")
+    c(par_mapply(.f, 1:10), par_mapply(identity, 1:10))
+  }
+  # Calls nested in the elements report no progress of their own.
+  log <- capture.output(out <- f(function(x) par_mapply(identity, 1:3)))
+  expect_length(grep("created", log), 1)
+  expect_match(log, "20/20 terminated (done)", fixed = TRUE, all = FALSE)
+
   local_daemons(sync = TRUE)
   withr::local_options(fabletools.chunk_size = 3)
-  ticks <- 0
-  p <- function(..., amount = 1) ticks <<- ticks + amount
-  par_mapply(identity, 1:10, .progress = p)
-  expect_equal(ticks, 10)
+  log <- capture.output(out <- f(identity))
+  expect_length(grep("created", log), 1)
+  expect_match(log, "20/20 terminated (done)", fixed = TRUE, all = FALSE)
+})
+
+test_that("progress is only shown when requested or interactive", {
+  withr::local_options(
+    cli.progress_handlers_only = "logger",
+    cli.progress_show_after = 0
+  )
+  f <- function(.progress) {
+    local_progress(.progress, 2)
+    par_mapply(identity, 1:2)
+  }
+  expect_length(capture.output(out <- f(NULL)), 0)
+  expect_length(capture.output(out <- f(FALSE)), 0)
+  withr::local_options(rlang_interactive = TRUE)
+  expect_match(capture.output(out <- f(NULL)), "created", all = FALSE)
+  expect_length(capture.output(out <- f(FALSE)), 0)
+  expect_error(f(1), "`.progress` must be")
+})
+
+test_that("progress bars can be named", {
+  name <- NULL
+  local_mocked_bindings(
+    cli_progress_bar = function(name = NULL, ...) {
+      name <<- name
+      FALSE
+    },
+    .package = "cli"
+  )
+  f <- function(.progress) local_progress(.progress, 2, "default")
+  f(TRUE)
+  expect_equal(name, "default")
+  f("named")
+  expect_equal(name, "named")
+})
+
+test_that("the progress bar's total grows to cover every element", {
+  withr::local_options(
+    cli.progress_handlers_only = "logger",
+    cli.progress_show_after = 0
+  )
+  f <- function() {
+    local_progress(TRUE, 2)
+    par_mapply(identity, 1:2)
+    par_mapply(identity, 1:3)
+  }
+  expect_match(capture.output(out <- f()), "5/5 terminated (done)", fixed = TRUE, all = FALSE)
 })
 
 test_that("random results are reproducible whatever the chunking", {
@@ -181,4 +239,21 @@ test_that("parallel code within a daemon runs sequentially", {
     mirai::mirai(fabletools:::parallel_backend())[],
     "sequential"
   )
+})
+
+test_that("model() and mable methods show one progress bar when requested", {
+  skip_if_not_installed("fable")
+  withr::local_options(
+    cli.progress_handlers_only = "logger",
+    cli.progress_show_after = 0
+  )
+  log <- capture.output(
+    fit <- model(lung_deaths_long_tr, ets = fable::ETS(value), snaive = fable::SNAIVE(value), .progress = TRUE)
+  )
+  expect_length(grep("created", log), 1)
+  expect_match(log, "4/4 terminated (done)", fixed = TRUE, all = FALSE)
+  log <- capture.output(fc <- forecast(fit, h = 2, .progress = TRUE))
+  expect_length(grep("created", log), 1)
+  expect_match(log, "4/4 terminated (done)", fixed = TRUE, all = FALSE)
+  expect_length(capture.output(res <- residuals(fit)), 0)
 })

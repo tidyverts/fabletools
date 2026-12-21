@@ -45,8 +45,11 @@ IRF <- function(x, ...) {
   UseMethod("IRF")
 }
 
+#' @rdname IRF
+#' @param new_data A tsibble of future time points (and any `.impulse` values) to compute impulse responses for.
+#' @inheritParams model
 #' @export
-IRF.mbl_df <- mbl_df_method(IRF, ".irf", unnest = "tsibble", new_data = "optional")
+IRF.mbl_df <- mbl_df_method(IRF, ".irf", unnest = "tsibble", new_data = "optional", progress = "Impulse responses")
 
 #' @export
 IRF.mdl_df <- mdl_df_method(IRF)

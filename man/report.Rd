@@ -2,14 +2,23 @@
 % Please edit documentation in R/report.R
 \name{report}
 \alias{report}
+\alias{report.mbl_df}
 \title{Report information about an object}
 \usage{
 report(object, ...)
+
+\method{report}{mbl_df}(object, ..., .progress = NULL)
 }
 \arguments{
 \item{object}{The object to report}
 
 \item{...}{Additional options for the reporting function}
+
+\item{.progress}{Whether to show a progress bar (\code{TRUE} or \code{FALSE}), or a
+string to show a progress bar with that name. By default, progress bars are
+only shown in interactive sessions (see \code{\link[rlang:is_interactive]{rlang::is_interactive()}}). How
+progress bars are shown is configured with cli's options (see
+\link[cli:cli-config]{cli::cli-config}).}
 }
 \description{
 Displays the object in a suitable format for reporting.
