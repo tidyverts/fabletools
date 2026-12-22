@@ -1,6 +1,7 @@
 # Draws the fabletools hex sticker. Run from the package root.
 #
-# An hourglass in a brass frame, over the connected train of a clock movement.
+# An hourglass in a brass frame, over the connected train of a clock movement,
+# from the mainspring at the lower left to the balance at the upper right.
 # The sand in the top bulb is a seasonal time series, and the pile in the
 # bottom bulb is a forecast distribution, shaded by its 50% and 80% intervals.
 # The border is a clock's minute track, with brass indices at the hours.
@@ -14,7 +15,8 @@ CX <- 260; CY <- 300; R <- 300     # the outer hexagon's centre and circumradius
 
 pal <- list(
   bg = "#1c2a3d",                     # navy ground
-  gear = "#24354c", gear2 = "#2b3f5a", # clockwork, and its lighter parts (pinions, stones)
+  gear = "#24354c", pinion = "#2f4563", coil = "#38506f", calendar = "#2a3d57", # clockwork
+  escape = "#2b3f5a", stone = "#3d587a", balance = "#34496a", hairspring = "#4a6588",
   brass = "#e7ae47", brass_mid = "#c98f2e", brass_hi = "#f8d995", brass_dk = "#9c6d1f",
   sand_line = "#8a5f14", glass = "#2c405b", glass_edge = "#a9bfd4",
   ink = "#f2ead9"                     # border and wordmark
@@ -139,9 +141,8 @@ frame_front <- function() c(rod(162, 88, 402, 11), rod(358, 88, 402, 11), cap(70
 
 # ---- Clockwork: meshing gears ---------------------------------------------------
 
-MOD <- 3   # module: pitch radius = MOD * teeth / 2, shared by every gear so they mesh
-
-gear <- function(c, n, col = pal$gear, rot = 0) list(c = c, n = n, R = MOD * n / 2, rot = rot, col = col)
+# Pitch radius = module * teeth / 2; gears that mesh share a module m
+gear <- function(c, n, m, col = pal$gear, rot = .1) list(c = c, n = n, m = m, R = m * n / 2, rot = rot, col = col)
 # Centre for a gear of pitch radius r meshing with d at angle ang (SVG degrees)
 place <- function(d, r, ang) d$c + (d$R + r) * c(cos(deg(ang)), sin(deg(ang)))
 # Phase g's teeth into d's gaps at their contact point
@@ -162,13 +163,13 @@ bridge <- function(a, ra, b, rb) {
 
 draw <- function(g, spokes = NULL) {
   c0 <- g$c; s <- 2 * pi / g$n
-  ro <- g$R + MOD; ri <- g$R - 1.25 * MOD
+  ro <- g$R + g$m; ri <- g$R - 1.25 * g$m
   t <- g$rot + rep((0:(g$n - 1)) * s, each = 5) + rep(c(-.5, -.3, -.17, .17, .3) * s, g$n)
   r <- rep(c(ri, ri, ro, ro, ri), g$n)
   d <- path(pol(c0, r, t))
   big <- g$R > 22
   if (big) {   # open rim: spokes, hub, and true holes between them
-    hr <- g$R - MOD * 1.25 - max(5, g$R * .12)
+    hr <- g$R - g$m * 1.25 - max(5, g$R * .12)
     d <- sprintf("%s M%s,%s A%s,%s 0 1 0 %s,%s A%s,%s 0 1 0 %s,%s Z", d, fmt(c0[1] + hr), fmt(c0[2]),
                  fmt(hr), fmt(hr), fmt(c0[1] - hr), fmt(c0[2]), fmt(hr), fmt(hr), fmt(c0[1] + hr), fmt(c0[2]))
   }
@@ -187,8 +188,9 @@ draw <- function(g, spokes = NULL) {
 # ---- Clockwork: lever escapement ------------------------------------------------
 
 # Drawn in its own coordinates (escape wheel centre at 290,220; line of centres
-# horizontal, to the right), then rotated and scaled onto the escape arbor.
+# horizontal, to the right), then rotated and scaled onto the escape and balance arbors.
 ESC <- c(290, 220)
+ROLLER <- c(884, 220)   # the balance arbor
 dp <- function(r, a) pol(ESC, r, deg(a))
 vec <- function(a, k = 1) k * c(cos(deg(a)), sin(deg(a)))
 
@@ -226,8 +228,8 @@ pallet_and_fork <- function() {
   en <- stone(196, -33.6, 12)   # entry: locked
   ex <- stone(211, 28, -6)      # exit: lifted clear of the tips
   slot <- pol(c(816, 220), 13, deg(seq(-90, -270, by = -15)))
-  fork <- rbind(c(790, 204), c(798, 196), c(846, 196), c(852, 202), c(852, 207), slot,
-                c(852, 233), c(852, 238), c(846, 244), c(798, 244), c(790, 236))
+  fork <- rbind(c(790, 204), c(798, 196), c(830, 196), c(836, 202), c(836, 207), slot,
+                c(836, 233), c(836, 238), c(830, 244), c(798, 244), c(790, 236))
   body <- rbind(
     en$A + SET_IN * en$u, arm_tip(en, 1),
     c(548, 150), c(550, 172), c(562, 190), fork, c(580, 247), c(562, 252), c(550, 270), c(548, 292),
@@ -236,85 +238,119 @@ pallet_and_fork <- function() {
     dp(218, 22 - 46 * (0:24) / 24),   # the crescent's inner edge, clear of the tips
     en$q[2, ] + (SET_IN - STONE_H) * en$u
   )
-  roller <- c(962, 220)
   c(
-    sprintf('<path d="%s" fill="%s" stroke="%s" stroke-width="5" stroke-linejoin="round"/>', path(body), pal$gear, pal$bg),
+    circle(ROLLER, 88, sprintf('fill="%s" stroke="%s" stroke-width="5"', pal$balance, pal$bg)),
+    sprintf('<path d="%s" fill="%s" stroke="%s" stroke-width="5" stroke-linejoin="round"/>', path(body), pal$escape, pal$bg),
     sprintf('<path d="%s" fill="%s" stroke="%s" stroke-width="4" stroke-linejoin="round"/>',
-            c(path(en$q), path(ex$q)), pal$gear2, pal$bg),
-    circle(c(530, 220), 15, sprintf('fill="%s" stroke="%s" stroke-width="4"', pal$gear, pal$bg)),
+            c(path(en$q), path(ex$q)), pal$stone, pal$bg),
+    circle(c(530, 220), 15, sprintf('fill="%s" stroke="%s" stroke-width="4"', pal$escape, pal$bg)),
     circle(c(530, 220), 5, sprintf('fill="%s"', pal$bg)),
-    circle(c(742, 184), 10, sprintf('fill="%s"', pal$gear2)),   # banking pins
-    circle(c(742, 256), 10, sprintf('fill="%s"', pal$gear2)),
-    sprintf('<path d="M940,212 L826,212 A8,8 0 0 0 826,228 L940,228 Z" fill="%s"/>', pal$gear2),   # jewel pin, in the fork slot
-    circle(roller, 100, sprintf('fill="%s" stroke="%s" stroke-width="5"', pal$gear, pal$bg)),
-    circle(roller, 16, sprintf('fill="%s"', pal$bg))
+    circle(c(742, 176), 10, sprintf('fill="%s"', pal$stone)),   # banking pins
+    circle(c(742, 264), 10, sprintf('fill="%s"', pal$stone)),
+    circle(c(836, 220), 9, sprintf('fill="%s"', pal$hairspring))   # impulse pin, in the fork slot
   )
 }
 
-# ---- Clockwork: going barrel ------------------------------------------------------
+# ---- Clockwork: mainspring and balance --------------------------------------------
 
-# The mainspring run down: coils packed against the wall, a free coil to the arbor hook
+# A spiral about c0 from radius r0 at angle a0 to radius r1, clockwise as drawn
+spiral <- function(c0, r0, r1, a0, turns, col, width) {
+  t <- seq(0, 1, length.out = ceiling(turns * 40))
+  sprintf('<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"/>',
+          path(pol(c0, r0 + (r1 - r0) * t, a0 + turns * 2 * pi * t), FALSE), col, width)
+}
+
+# The going barrel, with its mainspring run down: coils packed against the wall,
+# and a free length in to the arbor
 barrel <- function(br) {
-  bc <- br$c
-  wall <- br$R - 1.25 * MOD - max(5, br$R * .12)
-  r_out <- wall - 2; coils <- 5; r_in <- r_out - coils * 3.1
-  i <- 0:(coils * 50)
-  coil <- pol(bc, r_out + (r_in - r_out) * i / (coils * 50), .4 + coils * 2 * pi * i / (coils * 50))
-  end <- .4 + coils * 2 * pi
-  j <- (0:40) / 40
-  lead <- pol(bc, r_in + (12 - r_in) * j^.8, end + j * 1.6 * pi)
-  hk <- end + 1.6 * pi
-  stroke <- function(p, w) {
-    sprintf('<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round"/>', path(p, FALSE), pal$gear2, w)
-  }
+  wall <- br$R - 1.25 * br$m - 5; r_out <- wall - 3; r_in <- r_out - 4 * 4.4
   c(
     draw(br, spokes = 0),
-    circle(bc, wall + .5, sprintf('fill="none" stroke="%s" stroke-width="1.5"', pal$gear2)),
-    stroke(coil, 2.2), stroke(lead, 2.6),
-    circle(bc, 11, sprintf('fill="%s" stroke="%s" stroke-width="1.2"', pal$gear, pal$bg)),
-    sprintf('<path d="%s" fill="%s"/>', path(pol(bc, c(11, 14, 11), hk + c(-.25, 0, .2))), pal$gear),   # arbor hook
+    circle(br$c, wall, sprintf('fill="%s" stroke="%s" stroke-width="1.5"', pal$bg, pal$coil)),
+    spiral(br$c, r_out, r_in, .4, 4, pal$coil, 2.3),
+    spiral(br$c, r_in, 11, .4, 1.5, pal$coil, 2.3),
+    circle(br$c, 11, sprintf('fill="%s"', pal$coil)),
     sprintf('<rect x="%s" y="%s" width="8" height="8" fill="%s" transform="rotate(20 %s %s)"/>',
-            fmt(bc[1] - 4), fmt(bc[2] - 4), pal$bg, fmt(bc[1]), fmt(bc[2])),   # winding square
-    line(pol(bc, r_out, .4), pol(bc, wall, .4 - .18), pal$gear2, 3, ' stroke-linecap="round"')   # outer hook
+            fmt(br$c[1] - 4), fmt(br$c[2] - 4), pal$bg, fmt(br$c[1]), fmt(br$c[2]))   # winding square
+  )
+}
+
+# The balance: a rim with 12 timing screws and three arms
+balance_wheel <- function(c0, R) {
+  arms <- deg(20 + c(0, 120, 240)); screws <- deg(20 + 30 * (1:12 - .5))
+  c(
+    vapply(screws, function(a) line(pol(c0, R, a), pol(c0, R + 6.3, a), pal$hairspring, 4.5), ""),
+    circle(c0, R, sprintf('fill="none" stroke="%s" stroke-width="6"', pal$balance)),
+    vapply(arms, function(a) line(c0, pol(c0, R - 1, a), pal$balance, 4.8), "")
+  )
+}
+# Its spring, from the collet on the arbor out to a fixed stud
+hairspring <- function(c0) {
+  c(
+    spiral(c0, 6, 30, deg(80), 4.25, pal$hairspring, 1.7),
+    line(pol(c0, 30, deg(170)), pol(c0, 36.6, deg(170)), pal$hairspring, 3.4, ' stroke-linecap="round"'),
+    circle(c0, 6, sprintf('fill="%s"', pal$hairspring)),
+    circle(c0, 2.1, sprintf('fill="%s"', pal$bg))
+  )
+}
+
+# ---- Clockwork: calendar ----------------------------------------------------------
+
+# A finger on the drive wheel d pushes the 31-tooth date wheel, centred at c0,
+# on by a tooth a day. A sprung jumper rests between two teeth to hold it. The
+# finger is drawn phi degrees past the line of centres, having just moved a tooth.
+calendar <- function(d, c0, phi) {
+  v <- c0 - d$c; gap <- sqrt(sum(v^2)); ang <- atan2(v[2], v[1]) * 180 / pi
+  reach <- 25; s <- 360 / 31
+  wh <- gear(c0, 31, 2.5, pal$calendar)
+  # The pushed tooth, 18 degrees past the line of centres, then snapped on 5.2 degrees
+  push <- atan2(reach * sin(deg(18)), gap - reach * cos(deg(18))) * 180 / pi
+  wh$rot <- deg(ang + 180 + push + 3.2 + 5.2)
+  a <- deg(ang - phi); n <- c(-sin(a), cos(a)); u <- c(cos(a), sin(a))
+  finger <- rbind(d$c + 5 * u + 3 * n, d$c + reach * u + .9 * n, d$c + reach * u - .9 * n, d$c + 5 * u - 3 * n)
+  # The gap between teeth nearest 150 degrees
+  b <- wh$rot + deg(s) * (round((150 - wh$rot * 180 / pi) / s - .5) + .5)
+  tip <- pol(wh$c, wh$R - 1.5, b)[1, ]; v <- c(cos(b), sin(b)); w <- c(-sin(b), cos(b))
+  stud <- tip + 9 * v - 34 * w
+  beak <- rbind(tip, tip + 8 * v + 3 * w, tip + 8 * v - 3 * w)
+  list(
+    wheel = wh,
+    finger = c(circle(d$c, 6, sprintf('fill="%s"', pal$hairspring)),
+               sprintf('<path d="%s" fill="%s"/>', path(finger), pal$hairspring), circle(d$c, 2.2, sprintf('fill="%s"', pal$bg))),
+    jumper = c(line(stud, tip + 8 * v, pal$hairspring, 2.4, ' stroke-linecap="round"'),
+               sprintf('<path d="%s" fill="%s" stroke="%s" stroke-width="1" stroke-linejoin="round"/>', path(beak), pal$hairspring, pal$hairspring),
+               circle(stud, 4, sprintf('fill="%s"', pal$hairspring)), circle(stud, 1.4, sprintf('fill="%s"', pal$bg)))
   )
 }
 
 # ---- Clockwork: the train ------------------------------------------------------------
 
-# As in an eight-day clock: barrel -> intermediate pinion, intermediate wheel ->
-# centre pinion, centre wheel -> third -> fourth -> escape. The centre arbor is
-# behind the hourglass's neck.
+# Barrel -> intermediate pinion, intermediate wheel -> centre pinion, centre
+# wheel -> third pinion, third wheel -> escape pinion. The centre wheel also
+# drives a calendar at the upper left.
 train <- function() {
-  cw <- gear(c(CX, 268), 100)                       # centre wheel
-  # Angles from the centre arbor that keep the third wheel and motion work where
-  # they sat when the arbor was at (260, 292), with a 94-tooth centre wheel
-  toward <- function(r, ang) {
-    p <- pol(c(CX, 292), MOD * 94 / 2 + r, deg(ang))
-    atan2(p[2] - cw$c[2], p[1] - CX) * 180 / pi
-  }
-  p3 <- mesh(cw, gear(place(cw, 12, toward(12, 18)), 8, pal$gear2))   # third pinion ...
-  w3 <- gear(p3$c, 36, rot = .1)                                       # ... and wheel
-  p4 <- mesh(w3, gear(place(w3, 12, -55), 8, pal$gear2))
-  w4 <- gear(p4$c, 28, rot = .3)                                       # fourth wheel
-  pe <- mesh(w4, gear(place(w4, 10.5, -85), 7, pal$gear2))             # escape pinion
-  cp <- gear(cw$c, 18, pal$gear2)                                      # centre pinion
-  bc <- pol(c(CX, 292), 180, deg(150))[1, ]                            # the barrel, lower left
-  iw <- mesh(cp, gear(bridge(cw$c, cp$R + MOD * 66 / 2, bc, 12 + 51), 66))   # intermediate wheel ...
-  ip <- gear(iw$c, 8, pal$gear2)                                       # ... and pinion
-  br <- mesh(ip, gear(bc, 34))                                         # going barrel
-  m1 <- mesh(cw, gear(place(cw, 36, toward(36, 210)), 24))             # motion work, upper left
-  m2 <- mesh(m1, gear(place(m1, 21, 305), 14, pal$gear2))
+  bal <- c(428, 207); esc <- c(428, 320)                                # balance and escape arbors
+  cw <- gear(c(CX, 284), 96, 2.5)                                       # centre wheel
+  br <- gear(c(99, 364), 40, 3)                                         # going barrel
+  iw <- gear(bridge(br$c, br$R + 12, cw$c, 39 + 72), 48, 3)             # intermediate wheel ...
+  ip <- mesh(br, gear(iw$c, 8, 3, pal$pinion))                          # ... and pinion
+  cp <- mesh(iw, gear(cw$c, 26, 3, pal$pinion))                         # centre pinion
+  w3 <- gear(bridge(esc, 8.75 + 66.25, cw$c, cw$R + 10), 53, 2.5)       # third wheel ...
+  p3 <- mesh(cw, gear(w3$c, 8, 2.5, pal$pinion))                        # ... and pinion
+  pe <- mesh(w3, gear(esc, 7, 2.5, pal$pinion))                         # escape pinion
+  date <- c(86, 200)                                                    # date arbor, evenly inset
+  c1 <- mesh(cw, gear(bridge(date, 63.25, cw$c, cw$R + 17.5), 14, 2.5, pal$calendar))   # calendar drive wheel
+  cal <- calendar(c1, date, 40)                                         # date wheel, finger and jumper
 
-  esc <- sprintf('<g transform="translate(%s %s) rotate(-120) scale(0.2) translate(-290 -220)">%%s</g>',
-                 fmt(pe$c[1]), fmt(pe$c[2]))
-  # Back to front: the escape wheel behind the fourth wheel, each wheel's teeth
-  # over the pinion it drives, and the pinions, pallet and fork on top
+  escapement <- sprintf('<g transform="translate(%s %s) rotate(-90) scale(%.4f) translate(-290 -220)">%%s</g>',
+                        esc[1], esc[2], (esc[2] - bal[2]) / (ROLLER[1] - ESC[1]))
+  # Back to front
   c(
-    sprintf(esc, paste(escape_wheel(pal$gear), collapse = "")),
-    draw(w4), draw(w3), draw(cw, spokes = 6),
-    sprintf(esc, paste(pallet_and_fork(), collapse = "")),
-    draw(cp), draw(iw), draw(ip), barrel(br), draw(m1), draw(m2),
-    draw(p3), draw(p4), draw(pe)
+    draw(cw, spokes = 6), draw(iw, spokes = 5), draw(w3, spokes = 5),
+    sprintf(escapement, paste(escape_wheel(pal$escape), collapse = "")),
+    draw(cp), draw(cal$wheel, spokes = 3), draw(c1), cal$finger, cal$jumper, barrel(br), draw(ip), draw(p3), draw(pe),
+    sprintf(escapement, paste(pallet_and_fork(), collapse = "")),
+    balance_wheel(bal, 50), hairspring(bal)
   )
 }
 
@@ -339,10 +375,10 @@ border <- function() {
         u <- c(tn[2], -tn[1]); sc <- 1; tan <- tn
       }
       at <- function(d) p + u * (BAND - d) * sc
-      if (i %% 5 == 0) {   # an hour: a brass wedge pointing inward
-        base <- at(3)
+      if (i %% 5 == 0) {   # an hour: a brass wedge from the outer edge, pointed to fill the corners
+        base <- at(if (i == 0) 2.75 else 0)
         out <- c(out, sprintf('<path d="%s" fill="%s"/>',
-                              path(rbind(base - tan * 5.5, base + tan * 5.5, at(BAND + .5))), pal$brass_mid))
+                              path(rbind(base - tan * 5.5, at(0), base + tan * 5.5, at(BAND + .5))), pal$brass_mid))
       } else {
         out <- c(out, line(at(BAND + .5), at(BAND - 6), pal$bg, 2))
       }
@@ -358,13 +394,11 @@ wordmark <- sprintf(paste0(
   'font-weight="600" font-size="57" textLength="282" lengthAdjust="spacingAndGlyphs" fill="%s">fabletools</text>'),
   CX, pal$ink)
 
-# The glass is centred on the centre arbor (y 268), and the whole graphic is
-# then raised 8 so it sits nearer the sticker's centre, leaving room below for
-# the wordmark.
+# The glass's neck is just above the centre arbor, leaving room below for the wordmark
 hourglass <- c(frame_behind(), glass(), frame_front())
 body <- c(
-  '<g transform="translate(0 -8)">', train(),
-  '<g transform="translate(260 268) scale(0.86) translate(-260 -245)">', hourglass, '</g></g>',
+  train(),
+  '<g transform="translate(260 260) scale(0.86) translate(-260 -245)">', hourglass, '</g>',
   wordmark
 )
 hx <- paste0(fmt(inset(BAND)[, 1]), ",", fmt(inset(BAND)[, 2]), collapse = " ")
