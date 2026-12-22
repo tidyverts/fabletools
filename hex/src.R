@@ -37,6 +37,8 @@ line <- function(p, q, col, width, extra = "") {
   sprintf('<path d="M%s,%s L%s,%s" stroke="%s" stroke-width="%s"%s/>',
           fmt(p[1]), fmt(p[2]), fmt(q[1]), fmt(q[2]), col, width, extra)
 }
+# Marks a moving part and its arbor. hex/animation.R replaces this to animate them.
+part <- function(id, svg, arbor = NULL) svg
 hexagon <- function(r) {
   a <- deg(seq(0, 300, by = 60))
   cbind(CX + r * sin(a), CY - r * cos(a))
@@ -95,13 +97,15 @@ glass <- function() {
   c(
     sprintf('<clipPath id="tb"><path d="%s"/></clipPath><clipPath id="bb"><path d="%s"/></clipPath>', top_bulb, bot_bulb),
     sprintf('<path d="%s" fill="%s"/><path d="%s" fill="%s"/>', top_bulb, pal$glass, bot_bulb, pal$glass),
-    sprintf('<g clip-path="url(#tb)"><path d="%s" fill="%s"/>', path(top_sand), pal$brass),
-    sprintf('<path d="%s" fill="none" stroke="%s" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></g>',
-            path(surf, close = FALSE), pal$sand_line),
-    sprintf('<path d="M%s,244 L%s,%s" fill="none" stroke="%s" stroke-width="3" stroke-linecap="round"/>',
-            CX, CX, fmt(base - ht + 2), pal$brass),
-    sprintf('<g clip-path="url(#bb)"><path d="%s" fill="%s"/><path d="%s" fill="%s"/><path d="%s" fill="%s"/></g>',
-            pile(180, 340), pal$brass_hi, pile(q80[1], q80[2]), pal$brass, pile(q50[1], q50[2]), pal$brass_mid),
+    part("sand", c(
+      sprintf('<g clip-path="url(#tb)"><path d="%s" fill="%s"/>', path(top_sand), pal$brass),
+      sprintf('<path d="%s" fill="none" stroke="%s" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></g>',
+              path(surf, close = FALSE), pal$sand_line),
+      sprintf('<path d="M%s,244 L%s,%s" fill="none" stroke="%s" stroke-width="3" stroke-linecap="round"/>',
+              CX, CX, fmt(base - ht + 2), pal$brass),
+      sprintf('<g clip-path="url(#bb)"><path d="%s" fill="%s"/><path d="%s" fill="%s"/><path d="%s" fill="%s"/></g>',
+              pile(180, 340), pal$brass_hi, pile(q80[1], q80[2]), pal$brass, pile(q50[1], q50[2]), pal$brass_mid)
+    )),
     sprintf('<path d="%s" fill="none" stroke="%s" stroke-width="2.5" opacity=".75"/>', c(top_bulb, bot_bulb), pal$glass_edge),
     paste0('<path d="', tint(top_wall, .06, .62), highlight),
     paste0('<path d="', tint(bot_wall, .38, .72), highlight)
@@ -113,11 +117,13 @@ glass <- function() {
 # Viewed slightly from above: brass caps are cylinders whose top face is an
 # ellipse, and the glass stands on the bottom cap.
 cap <- function(y, h, rx, ry) {
+  x <- c(4, 8); y_edge <- y + h + ry * sqrt(1 - ((rx - x) / rx)^2)   # the highlight, ending on the curved lower edge
   c(
     sprintf('<path d="M%s,%s L%s,%s A%s,%s 0 0 0 %s,%s L%s,%s Z" fill="%s"/>',
             CX - rx, y, CX - rx, y + h, rx, ry, CX + rx, y + h, CX + rx, y, pal$brass_mid),
-    sprintf('<path d="M%s,%s L%s,%s" stroke="%s" stroke-width="4" opacity=".7"/>',
-            CX - rx + 6, y + 2, CX - rx + 6, fmt(y + h + ry * .5), pal$brass),
+    sprintf('<path d="M%s,%s L%s,%s A%s,%s 0 0 0 %s,%s L%s,%s Z" fill="%s" opacity=".7"/>',
+            CX - rx + x[1], y + 2, CX - rx + x[1], fmt(y_edge[1]), rx, ry,
+            CX - rx + x[2], fmt(y_edge[2]), CX - rx + x[2], y + 2, pal$brass),
     sprintf('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s"/>', CX, y, rx, ry, pal$brass),
     sprintf('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s" opacity=".3"/>',
             CX - 12, y - 1, fmt(rx * .7), fmt(ry * .45), pal$brass_hi)
@@ -239,15 +245,17 @@ pallet_and_fork <- function() {
     en$q[2, ] + (SET_IN - STONE_H) * en$u
   )
   c(
-    circle(ROLLER, 88, sprintf('fill="%s" stroke="%s" stroke-width="5"', pal$balance, pal$bg)),
-    sprintf('<path d="%s" fill="%s" stroke="%s" stroke-width="5" stroke-linejoin="round"/>', path(body), pal$escape, pal$bg),
-    sprintf('<path d="%s" fill="%s" stroke="%s" stroke-width="4" stroke-linejoin="round"/>',
-            c(path(en$q), path(ex$q)), pal$stone, pal$bg),
-    circle(c(530, 220), 15, sprintf('fill="%s" stroke="%s" stroke-width="4"', pal$escape, pal$bg)),
-    circle(c(530, 220), 5, sprintf('fill="%s"', pal$bg)),
+    part("roller", circle(ROLLER, 88, sprintf('fill="%s" stroke="%s" stroke-width="5"', pal$balance, pal$bg)), ROLLER),
+    part("fork", c(
+      sprintf('<path d="%s" fill="%s" stroke="%s" stroke-width="5" stroke-linejoin="round"/>', path(body), pal$escape, pal$bg),
+      sprintf('<path d="%s" fill="%s" stroke="%s" stroke-width="4" stroke-linejoin="round"/>',
+              c(path(en$q), path(ex$q)), pal$stone, pal$bg),
+      circle(c(530, 220), 15, sprintf('fill="%s" stroke="%s" stroke-width="4"', pal$escape, pal$bg)),
+      circle(c(530, 220), 5, sprintf('fill="%s"', pal$bg))
+    ), c(530, 220)),
     circle(c(742, 176), 10, sprintf('fill="%s"', pal$stone)),   # banking pins
     circle(c(742, 264), 10, sprintf('fill="%s"', pal$stone)),
-    circle(c(836, 220), 9, sprintf('fill="%s"', pal$hairspring))   # impulse pin, in the fork slot
+    part("pin", circle(c(836, 220), 9, sprintf('fill="%s"', pal$hairspring)), ROLLER)   # impulse pin, in the fork slot
   )
 }
 
@@ -265,10 +273,12 @@ spiral <- function(c0, r0, r1, a0, turns, col, width) {
 barrel <- function(br) {
   wall <- br$R - 1.25 * br$m - 5; r_out <- wall - 3; r_in <- r_out - 4 * 4.4
   c(
-    draw(br, spokes = 0),
+    part("br", draw(br, spokes = 0), br$c),
     circle(br$c, wall, sprintf('fill="%s" stroke="%s" stroke-width="1.5"', pal$bg, pal$coil)),
-    spiral(br$c, r_out, r_in, .4, 4, pal$coil, 2.3),
-    spiral(br$c, r_in, 11, .4, 1.5, pal$coil, 2.3),
+    part("spring", c(
+      spiral(br$c, r_out, r_in, .4, 4, pal$coil, 2.3),
+      spiral(br$c, r_in, 11, .4, 1.5, pal$coil, 2.3)
+    )),
     circle(br$c, 11, sprintf('fill="%s"', pal$coil)),
     sprintf('<rect x="%s" y="%s" width="8" height="8" fill="%s" transform="rotate(20 %s %s)"/>',
             fmt(br$c[1] - 4), fmt(br$c[2] - 4), pal$bg, fmt(br$c[1]), fmt(br$c[2]))   # winding square
@@ -287,7 +297,7 @@ balance_wheel <- function(c0, R) {
 # Its spring, from the collet on the arbor out to a fixed stud
 hairspring <- function(c0) {
   c(
-    spiral(c0, 6, 30, deg(80), 4.25, pal$hairspring, 1.7),
+    part("hair", spiral(c0, 6, 30, deg(80), 4.25, pal$hairspring, 1.7)),
     line(pol(c0, 30, deg(170)), pol(c0, 36.6, deg(170)), pal$hairspring, 3.4, ' stroke-linecap="round"'),
     circle(c0, 6, sprintf('fill="%s"', pal$hairspring)),
     circle(c0, 2.1, sprintf('fill="%s"', pal$bg))
@@ -314,7 +324,7 @@ calendar <- function(d, c0, phi) {
   stud <- tip + 9 * v - 34 * w
   beak <- rbind(tip, tip + 8 * v + 3 * w, tip + 8 * v - 3 * w)
   list(
-    wheel = wh,
+    wheel = wh, stud = stud,
     finger = c(circle(d$c, 6, sprintf('fill="%s"', pal$hairspring)),
                sprintf('<path d="%s" fill="%s"/>', path(finger), pal$hairspring), circle(d$c, 2.2, sprintf('fill="%s"', pal$bg))),
     jumper = c(line(stud, tip + 8 * v, pal$hairspring, 2.4, ' stroke-linecap="round"'),
@@ -346,11 +356,13 @@ train <- function() {
                         esc[1], esc[2], (esc[2] - bal[2]) / (ROLLER[1] - ESC[1]))
   # Back to front
   c(
-    draw(cw, spokes = 6), draw(iw, spokes = 5), draw(w3, spokes = 5),
-    sprintf(escapement, paste(escape_wheel(pal$escape), collapse = "")),
-    draw(cp), draw(cal$wheel, spokes = 3), draw(c1), cal$finger, cal$jumper, barrel(br), draw(ip), draw(p3), draw(pe),
+    part("cw", draw(cw, spokes = 6), cw$c), part("iw", draw(iw, spokes = 5), iw$c), part("w3", draw(w3, spokes = 5), w3$c),
+    sprintf(escapement, paste(part("ew", escape_wheel(pal$escape), ESC), collapse = "")),
+    part("cp", draw(cp), cp$c), part("c2", draw(cal$wheel, spokes = 3), date), part("c1", c(draw(c1), cal$finger), c1$c),
+    part("jump", cal$jumper, cal$stud), barrel(br),
+    part("ip", draw(ip), ip$c), part("p3", draw(p3), p3$c), part("pe", draw(pe), pe$c),
     sprintf(escapement, paste(pallet_and_fork(), collapse = "")),
-    balance_wheel(bal, 50), hairspring(bal)
+    part("bal", balance_wheel(bal, 50), bal), hairspring(bal)
   )
 }
 
