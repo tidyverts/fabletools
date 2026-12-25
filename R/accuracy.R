@@ -277,7 +277,7 @@ interval_accuracy_measures <- list(winkler = winkler_score, pinball = pinball_lo
 #' @rdname distribution_accuracy_measures
 #' @export
 percentile_score <- function(.dist, .actual, na.rm = TRUE, ...){
-  quantile_score(.dist, .actual, probs = seq(0.01, 0.99, 0.01), na.rm = TRUE, ...)
+  quantile_score(.dist, .actual, probs = seq(0.01, 0.99, 0.01), na.rm = na.rm, ...)
 }
 
 #' @rdname distribution_accuracy_measures

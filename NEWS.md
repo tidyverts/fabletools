@@ -171,6 +171,7 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 
 ## Bug fixes
 
+* Fixed the `na.rm` argument of `percentile_score()` being ignored.
 * Fixed multi-step fitted values (`fitted()` with `h > 1`) not finding the
   `hfitted()` and `refit()` methods of models whose fit has more than one class,
   such as `decomposition_model()` and `ARFIMA()`. This warned that no method
