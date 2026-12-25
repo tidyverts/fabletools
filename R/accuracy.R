@@ -87,7 +87,7 @@ ACF1 <- function(.resid, na.action = stats::na.pass, demean = TRUE, ...){
 #' 
 #' @export
 MAAPE <- function(.resid, .actual, na.rm = TRUE, ...){
-  mean(atan(abs(.resid / .actual * 100)), na.rm = na.rm)
+  mean(atan(abs(.resid / .actual)), na.rm = na.rm)
 }
 
 #' Point estimate accuracy measures

@@ -174,3 +174,8 @@ test_that("CRPS() is exact for sample and normal distributions (#446)", {
     mean(c(crps_std_normal(0.5), mapply(crps_sample, x, y)))
   )
 })
+
+test_that("MAAPE() is the mean arctangent of the absolute relative errors", {
+  expect_equal(MAAPE(c(10, -20), c(100, 100)), mean(atan(c(0.1, 0.2))))
+  expect_equal(MAAPE(1, 0), pi / 2)
+})
