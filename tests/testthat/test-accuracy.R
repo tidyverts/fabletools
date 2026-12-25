@@ -174,3 +174,9 @@ test_that("CRPS() is exact for sample and normal distributions (#446)", {
     mean(c(crps_std_normal(0.5), mapply(crps_sample, x, y)))
   )
 })
+
+test_that("percentile_score() respects na.rm", {
+  dist <- distributional::dist_normal(0:2)
+  expect_equal(percentile_score(dist, c(1, NA, 2)), percentile_score(dist[-2], c(1, 2)))
+  expect_true(is.na(percentile_score(dist, c(1, NA, 2), na.rm = FALSE)))
+})
