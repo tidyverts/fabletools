@@ -171,6 +171,9 @@ fitted model, and groundwork has been laid for mixtime-based tsibbles.
 
 ## Bug fixes
 
+* Fixed `MAAPE()` multiplying the percentage errors by 100 before taking the
+  arctangent, which made it close to `pi / 2` for all but very accurate
+  forecasts. It now follows the definition of Kim and Kim (2016).
 * Fixed multi-step fitted values (`fitted()` with `h > 1`) not finding the
   `hfitted()` and `refit()` methods of models whose fit has more than one class,
   such as `decomposition_model()` and `ARFIMA()`. This warned that no method
