@@ -16,12 +16,13 @@ new_model.default <- function(fit = NULL, model, data, response, transformation,
             class = "mdl_ts")
 }
 
-# Restore a fit's lag() short term memory and trend() origin to its model
-# definition, which is shared by the fits of every series.
+# Restore a fit's lag() short term memory, trend() origin, and xreg() state to
+# its model definition, which is shared by the fits of every series.
 restore_model_state <- function(object){
   object$model$recent_data <- attr(object, "recent_data")
   origin <- attr(object, "origin")
   if(!is.null(origin)) object$model$origin <- origin
+  object$model$xreg <- attr(object, "xreg")
   invisible(object)
 }
 
