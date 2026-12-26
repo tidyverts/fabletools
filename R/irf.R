@@ -62,6 +62,7 @@ IRF.mdl_ts <- function(x, new_data = NULL, h = NULL, ...) {
   if(is.null(new_data)){
     new_data <- make_future_data(x$data, h)
   }
+  restore_model_state(x)
   
   # Compute specials with new_data
   x$model$stage <- "generate"

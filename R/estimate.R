@@ -27,10 +27,11 @@ estimate.tbl_ts <- function(.data, .model, ...){
     return(.model$composite(.data))
   }
   .model$stage <- "estimate"
-  # Clear any leftover lag() memory and trend() origin from a prior estimate()
-  # reusing `.model`.
+  # Clear any leftover lag() memory, trend() origin, and xreg() state from a
+  # prior estimate() reusing `.model`.
   .model$recent_data <- NULL
   .model$origin <- NULL
+  .model$xreg <- NULL
   .model$add_data(.data)
   # The known gaps of the data (from `model()`) are only for `check_gaps()`
   attr(.data, "gaps") <- NULL
@@ -45,14 +46,16 @@ estimate.tbl_ts <- function(.data, .model, ...){
   )
   # Store time-varying transformation parameters alongside the response (#382)
   .data[names(params)] <- params
-  # Snapshot lag()'s short term memory and trend()'s origin onto this fit,
-  # not just `.model`.
+  # Snapshot lag()'s short term memory, trend()'s origin, and xreg() state
+  # onto this fit, not just `.model`.
   recent_data <- .model$recent_data
   origin <- .model$origin
+  xreg <- .model$xreg
   .model$remove_data()
   .model$stage <- NULL
   out <- new_model(fit, .model, .data, parsed$response, parsed$transformation, recent_data)
   attr(out, "origin") <- origin
+  attr(out, "xreg") <- xreg
   out
 }
 

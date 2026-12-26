@@ -50,6 +50,7 @@ interpolate.mdl_lst <- mdl_lst_method(interpolate, new_data = TRUE)
 #' @rdname interpolate
 #' @export
 interpolate.mdl_ts <- function(object, new_data, ...){
+  restore_model_state(object)
   # Compute specials with new_data
   object$model$stage <- "interpolate"
   object$model$add_data(new_data)

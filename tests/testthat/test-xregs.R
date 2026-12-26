@@ -97,3 +97,162 @@ test_that("fourier(origin) is deprecated and ignored", {
   )
   expect_equal(res, expected)
 })
+
+new_xreg_contrast_model <- function(formula, default_intercept = TRUE, ...) {
+  cls <- new_model_class(
+    model = "xreg contrast test model",
+    train = function(.data, specials, ...) {
+      structure(list(xreg = specials$xreg[[1]]), class = "xreg_contrast_fit")
+    },
+    specials = new_specials(
+      xreg = special_xreg(default_intercept = default_intercept),
+      .required_specials = "xreg"
+    )
+  )
+  new_model_definition(cls, !!enquo(formula), ...)
+}
+
+registerS3method("forecast", "xreg_contrast_fit", function(object, new_data, specials, ...) {
+  # Encode design matrix columns as a deterministic weighted sum so any
+  # contrast or column misalignment shifts the forecast mean.
+  mm <- specials$xreg[[1]]
+  weights <- seq_len(ncol(mm)) * 10
+  distributional::dist_degenerate(drop(mm %*% weights))
+})
+
+registerS3method("generate", "xreg_contrast_fit", function(x, new_data, specials, ...) {
+  mm <- specials$xreg[[1]]
+  weights <- seq_len(ncol(mm)) * 10
+  dplyr::mutate(new_data, .sim = as.numeric(mm %*% weights))
+})
+
+registerS3method("refit", "xreg_contrast_fit", function(object, new_data, specials, ...) {
+  object$xreg <- specials$xreg[[1]]
+  object
+})
+
+registerS3method("stream", "xreg_contrast_fit", function(object, new_data, specials, ...) {
+  object$xreg <- specials$xreg[[1]]
+  object
+})
+
+registerS3method("interpolate", "xreg_contrast_fit", function(object, new_data, specials, ...) {
+  mm <- specials$xreg[[1]]
+  weights <- seq_len(ncol(mm)) * 10
+  miss <- is.na(new_data$y)
+  new_data$y[miss] <- drop(mm[miss, , drop = FALSE] %*% weights)
+  new_data
+})
+
+registerS3method("IRF", "xreg_contrast_fit", function(x, new_data, specials, ...) {
+  mm <- specials$xreg[[1]]
+  weights <- seq_len(ncol(mm)) * 10
+  dplyr::mutate(new_data, .irf = as.numeric(mm %*% weights))
+})
+
+test_that("special_xreg() preserves levels and contrasts for non-factor regressors", {
+  df <- tsibble::tsibble(
+    t = 1:6,
+    y = 1:6,
+    grp = c("a", "a", "b", "b", "c", "c"),
+    index = t
+  )
+  fit <- estimate(df, new_xreg_contrast_model(y ~ grp))
+  expected_mm <- model.matrix(~ factor(c("a", "b", "c"), levels = c("a", "b", "c")))
+  expected_weights <- c(10, 20, 30)
+
+  # Single unique character level in new_data (previously errored)
+  nd_single <- tsibble::tsibble(t = 7:8, grp = c("b", "b"), index = t)
+  fc_single <- forecast(fit, new_data = nd_single)
+  expect_equal(mean(fc_single), rep(sum(expected_mm[2, ] * expected_weights), 2))
+
+  # Subset missing the reference level (previously misaligned contrasts)
+  nd_subset <- tsibble::tsibble(t = 7:8, grp = c("b", "c"), index = t)
+  fc_subset <- forecast(fit, new_data = nd_subset)
+  expect_equal(mean(fc_subset), as.numeric(expected_mm[2:3, ] %*% expected_weights))
+
+  # Works consistently across generate(), refit(), stream(), interpolate(), and IRF()
+  gen <- generate(fit, new_data = nd_subset, times = 1)
+  expect_equal(gen$.sim, as.numeric(expected_mm[2:3, ] %*% expected_weights))
+
+  refitted <- refit(fit, new_data = dplyr::mutate(nd_single, y = 7:8))
+  expect_identical(colnames(refitted$fit$xreg), c("(Intercept)", "grpb", "grpc"))
+  expect_equivalent(refitted$fit$xreg, expected_mm[c(2, 2), ])
+
+  streamed <- stream(fit, new_data = dplyr::mutate(nd_single, y = 7:8))
+  expect_identical(colnames(streamed$fit$xreg), c("(Intercept)", "grpb", "grpc"))
+  expect_equivalent(streamed$fit$xreg, expected_mm[c(2, 2), ])
+
+  interp <- interpolate(fit, new_data = dplyr::mutate(nd_subset, y = c(NA_real_, 8)))
+  expect_equal(interp$y, c(sum(expected_mm[2, ] * expected_weights), 8))
+
+  irf_res <- IRF(fit, new_data = nd_subset)
+  expect_equal(irf_res$.irf, as.numeric(expected_mm[2:3, ] %*% expected_weights))
+
+  # Unseen character levels error rather than misaligning
+  nd_unseen <- tsibble::tsibble(t = 7:9, grp = c("b", "c", "d"), index = t)
+  expect_error(forecast(fit, new_data = nd_unseen), "new level")
+
+  # Type mismatches error clearly
+  nd_numeric <- tsibble::tsibble(t = 7:8, grp = c(1, 2), index = t)
+  expect_error(forecast(fit, new_data = nd_numeric), "fitted with type")
+})
+
+test_that("special_xreg() preserves contrasts, inline factors, predvars, and series isolation", {
+  df <- tsibble::tsibble(
+    t = 1:6,
+    y = 1:6,
+    grp = c("a", "a", "b", "b", "c", "c"),
+    flag = c(FALSE, TRUE, FALSE, TRUE, FALSE, TRUE),
+    x = 1:6,
+    index = t
+  )
+
+  # Training contrasts are preserved even if options("contrasts") changes
+  old_opts <- options(contrasts = c("contr.sum", "contr.poly"))
+  on.exit(options(old_opts), add = TRUE)
+  fit_sum <- estimate(df, new_xreg_contrast_model(y ~ grp + flag))
+  expected_sum <- model.matrix(~ grp + flag, data = transform(df, grp = factor(grp)))
+  options(contrasts = c("contr.treatment", "contr.poly"))
+  nd <- tsibble::tsibble(t = 7:8, grp = c("b", "b"), flag = c(TRUE, FALSE), index = t)
+  fc_sum <- forecast(fit_sum, new_data = nd)
+  expect_equal(mean(fc_sum), as.numeric(expected_sum[c(4, 3), ] %*% (seq_len(ncol(expected_sum)) * 10)))
+
+  # Inline factor() and poly() predvars work with single-level / small new_data
+  fit_inline <- estimate(df, new_xreg_contrast_model(y ~ factor(x) + poly(x, 2)))
+  nd_inline <- tsibble::tsibble(t = 7:8, x = c(2, 5), index = t)
+  fc_inline <- forecast(fit_inline, new_data = nd_inline)
+  mf_inline <- model.frame(~ factor(x) + poly(x, 2), data = df)
+  expected_inline <- model.matrix(terms(mf_inline), model.frame(terms(mf_inline), nd_inline, xlev = stats::.getXlevels(terms(mf_inline), mf_inline)))
+  expect_equal(mean(fc_inline), as.numeric(expected_inline %*% (seq_len(ncol(expected_inline)) * 10)))
+
+  # Multi-series mable sharing one model definition does not leak levels across series
+  df_multi <- tsibble::tsibble(
+    t = rep(1:4, 2),
+    series = rep(c("s1", "s2"), each = 4),
+    y = 1:8,
+    grp = c("a", "a", "b", "b", "b", "b", "c", "c"),
+    index = t,
+    key = series
+  )
+  mbl <- model(df_multi, m = new_xreg_contrast_model(y ~ grp))
+  nd_multi <- tsibble::tsibble(
+    t = c(5, 5),
+    series = c("s1", "s2"),
+    grp = c("b", "b"),
+    index = t,
+    key = series
+  )
+  fc_multi <- forecast(mbl, new_data = nd_multi)
+  # s1 has levels (a, b) so "b" is grpb = 1 -> 10 + 20 = 30
+  # s2 has levels (b, c) so "b" is reference (0) -> 10 + 0 = 10
+  expect_equal(fc_multi$.mean, c(30, 10))
+})
+
+test_that("special_xreg() remains compatible with fits lacking xreg attribute", {
+  df <- tsibble::tsibble(t = 1:6, y = 1:6, x = 1:6, index = t)
+  fit <- estimate(df, new_xreg_contrast_model(y ~ x))
+  attr(fit, "xreg") <- NULL
+  fc <- forecast(fit, new_data = tsibble::tsibble(t = 7:8, x = 7:8, index = t))
+  expect_equal(mean(fc), c(10 + 20 * 7, 10 + 20 * 8))
+})

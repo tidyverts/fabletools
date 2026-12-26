@@ -50,6 +50,7 @@ model_definition <- R6::R6Class(NULL,
     parsed_lhs = NULL, # Parsed response, reused for each series
     parsed_rhs = NULL, # Parsed specials, reused for each series
     recent_data = NULL, # Used in short term memory for lagged operators
+    xreg = NULL, # Terms, levels, and contrasts for xreg()
     stage = NULL, # Identifies the current operation
     data = NULL,
     add_data = function(.data){
